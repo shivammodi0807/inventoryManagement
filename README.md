@@ -12,7 +12,8 @@ and payments, with role-based permissions and real-time notifications over WebSo
 A separate Python FastAPI service forecasts each product's daily demand with Prophet and each
 supplier's delivery time with a Random Forest; Laravel turns these into safety stock, reorder points and
 expected stock-out dates, and falls back to the 30-day sales average for any product without a current
-model. On the seeded demo data, the forecast's average error is 25% lower than that sales average
+model. On the seeded demo data, over 4 rolling two-week test windows, the forecast's average error is
+25.9% lower than that sales average and 27.1% lower than repeating last week's sales
 ([evaluation](ml-service/EVALUATION.md)).
 
 ## Screenshots & demo
@@ -171,15 +172,15 @@ and a reorder point of 7 × 10 + 36 = **106 units**. The API returns these four 
 
 **5. Fallback to the sales average.** If a product has no AI predictions from the last 48 hours (no trained model, too little history, or the ML service was down during the nightly run), *d* is the average daily sales of the last 30 days instead. The API returns `forecast_method` (`ai_model` or `sales_average`) for every product, and the forecast page shows which one was used.
 
-**6. How accurate is it?** [`ml-service/backtest.py`](ml-service/backtest.py) hides the last 14 days of each product's history, trains on the rest, and compares the forecast with what was actually sold. Results on the seeded demo data ([full report](ml-service/EVALUATION.md)):
+**6. How accurate is it?** [`ml-service/backtest.py`](ml-service/backtest.py) runs a rolling backtest: for 4 two-week test windows (the last 8 weeks), each method is trained only on the days before the window and compared with what was actually sold. Prophet is compared with two simple baselines: the 30-day sales average (the app's fallback) and *seasonal naive*, which predicts the same weekday's sales from one week earlier. Results on the seeded demo data, averaged over 20 products × 4 windows ([full report](ml-service/EVALUATION.md)):
 
-| | Prophet | 30-day sales average |
-| --- | ---: | ---: |
-| Average error (MAE, units/day) | **1.98** | 2.66 |
-| Average percentage error (MAPE) | **38.8%** | 48.6% |
-| Products where it is more accurate | **17 of 20** | 3 of 20 |
+| | Prophet | 30-day sales average | Seasonal naive |
+| --- | ---: | ---: | ---: |
+| Average error (MAE, units/day) | **2.00** | 2.70 | 2.75 |
+| Average percentage error (MAPE) | **33.6%** | 44.6% | 48.9% |
+| Product-windows with the lowest error | **59 of 80** | 11 of 80 | 5 of 80 |
 
-The demo data is synthetic (generated with a clean weekly pattern, which suits Prophet), so results on real sales would differ.
+(5 product-windows were a tie.) Prophet had the lowest average error in each of the 4 windows. The demo data is synthetic (generated with a clean weekly pattern and trend), so results on real sales would differ.
 
 ## Tests
 
@@ -346,7 +347,7 @@ Qollab/
 │   ├── main.py                 # FastAPI entry point (train / predict endpoints)
 │   ├── db.py                   # Loads sales and delivery history from MySQL
 │   ├── models/                 # Prophet demand and Random Forest lead-time models
-│   ├── backtest.py             # Accuracy check against the sales-average baseline
+│   ├── backtest.py             # Rolling accuracy check against two simple baselines
 │   ├── EVALUATION.md           # Backtest results
 │   ├── tests/                  # pytest suite
 │   ├── requirements.txt        # Pinned runtime dependencies
@@ -903,7 +904,7 @@ artillery run ml-service-scenarios.yml
 
 ## Known Limitations
 
-- **Demo data is synthetic.** The forecast accuracy in [EVALUATION.md](ml-service/EVALUATION.md) was measured on generated sales with a clean weekly pattern; real sales would score differently. Only one 14-day test window per product was evaluated, and the lead-time model's accuracy is not measured.
+- **Demo data is synthetic.** The forecast accuracy in [EVALUATION.md](ml-service/EVALUATION.md) was measured on generated sales with a clean weekly pattern; real sales would score differently. The rolling backtest covers only the last 8 weeks, and the lead-time model's accuracy is not measured.
 - **The lead-time model has only two features** (order month and a winter flag), so it mostly learns each supplier's average delay.
 - **Development servers.** Docker runs `php artisan serve` (4 workers) and a single uvicorn process; production would use PHP-FPM/Octane and multiple ML workers.
 
