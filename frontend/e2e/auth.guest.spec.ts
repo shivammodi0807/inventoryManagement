@@ -9,9 +9,15 @@ test.describe("public / unauthenticated routes", () => {
     await expect(page.getByRole("button", { name: /sign in/i })).toBeVisible();
   });
 
-  test("/signup is removed and redirects to /login", async ({ page }) => {
-    await page.goto("/signup");
-    await expect(page).toHaveURL(/\/login(\?|$)/);
+  test("login page links to the signup form", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByRole("link", { name: /create one/i }).click();
+
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByText("Create your account", { exact: true })).toBeVisible();
+    await expect(page.getByLabel(/full name/i)).toBeVisible();
+    await expect(page.getByLabel(/^email$/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /create account/i })).toBeVisible();
   });
 
   test("forgot-password page renders and accepts a known email", async ({
