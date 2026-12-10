@@ -16,7 +16,7 @@ setup.beforeAll(() => {
 setup("authenticate as admin", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel(/email/i).fill(ADMIN.email);
-  await page.getByLabel(/password/i).fill(ADMIN.password);
+  await page.getByLabel("Password", { exact: true }).fill(ADMIN.password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL(/\/dashboard/);
   await expect(page).toHaveURL(/\/dashboard/);
@@ -26,7 +26,7 @@ setup("authenticate as admin", async ({ page }) => {
 setup("authenticate as staff", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel(/email/i).fill(STAFF.email);
-  await page.getByLabel(/password/i).fill(STAFF.password);
+  await page.getByLabel("Password", { exact: true }).fill(STAFF.password);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL(/\/dashboard/);
   await expect(page).toHaveURL(/\/dashboard/);

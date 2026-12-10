@@ -181,9 +181,12 @@ class PurchaseOrderService
             $allReceived = $order->items->every(fn ($i) => (int) $i->qty_received >= (int) $i->qty_ordered);
             $anyReceived = $order->items->contains(fn ($i) => (int) $i->qty_received > 0);
 
-            $order->update(['status' => $allReceived
-                ? PurchaseOrderStatus::Received->value
-                : ($anyReceived ? PurchaseOrderStatus::PartiallyReceived->value : $order->status->value),
+            $order->update([
+                'status' => $allReceived
+                    ? PurchaseOrderStatus::Received->value
+                    : ($anyReceived ? PurchaseOrderStatus::PartiallyReceived->value : $order->status->value),
+                // Actual delivery date, used by the supplier lead-time model.
+                'received_at' => $allReceived ? ($order->received_at ?? now()) : $order->received_at,
             ]);
 
             return $order->fresh(['supplier', 'items']);

@@ -107,6 +107,7 @@ export default function InventoryForecastPage() {
 
   const criticalCount = data.filter((p: InventoryForecastItem) => p.status === 'critical').length;
   const warningCount = data.filter((p: InventoryForecastItem) => p.status === 'warning').length;
+  const aiCount = data.filter((p: InventoryForecastItem) => p.forecast_method === 'ai_model').length;
 
   return (
     <div className="flex flex-col gap-8 pb-8">
@@ -207,10 +208,13 @@ export default function InventoryForecastPage() {
                 <BrainCircuit className="size-5 text-primary" />
                 AI Analysis Registry
               </CardTitle>
-              <CardDescription className="text-sm text-muted-foreground font-medium">Machine learning demand projections based on historical velocity</CardDescription>
+              <CardDescription className="text-sm text-muted-foreground font-medium">
+                Prophet demand forecast where a trained model exists; otherwise the 30-day sales average
+              </CardDescription>
             </div>
             <div className="flex items-center gap-2 px-3 py-1.5 bg-indigo-500/10 text-indigo-600 text-[10px] font-semibold uppercase tracking-widest rounded-lg border border-indigo-500/20">
-              <Sparkles className="size-3" /> Quantum Engine V2
+              <Sparkles className="size-3" />
+              {aiCount} AI model · {data.length - aiCount} sales average
             </div>
           </div>
         </CardHeader>
@@ -229,7 +233,7 @@ export default function InventoryForecastPage() {
                   <TableHead className="py-5 font-semibold text-[11px] uppercase tracking-widest">Resource Target</TableHead>
                   <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Global Stock</TableHead>
                   <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Safety Buffer</TableHead>
-                  <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">AI Demand (30D)</TableHead>
+                  <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Demand (30D)</TableHead>
                   <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Days Rem.</TableHead>
                   <TableHead className="font-semibold text-[11px] uppercase tracking-widest">Risk Profile</TableHead>
                   <TableHead className="text-right px-6 font-semibold text-[11px] uppercase tracking-widest">Strategic Action</TableHead>
@@ -262,8 +266,21 @@ export default function InventoryForecastPage() {
                         {product.ai_safety_stock || '—'}
                       </span>
                     </TableCell>
-                    <TableCell className="text-right font-semibold text-muted-foreground tabular-nums">
-                      {product.ai_predicted_demand_30d}
+                    <TableCell className="text-right">
+                      <div className="flex flex-col items-end gap-1">
+                        <span className="font-semibold text-muted-foreground tabular-nums">
+                          {product.predicted_demand_30d}
+                        </span>
+                        <span
+                          data-testid="forecast-method"
+                          className={cn(
+                            "text-[9px] font-semibold uppercase tracking-widest",
+                            product.forecast_method === "ai_model" ? "text-indigo-600" : "text-muted-foreground/60"
+                          )}
+                        >
+                          {product.forecast_method === "ai_model" ? "AI model" : "Sales average"}
+                        </span>
+                      </div>
                     </TableCell>
                     <TableCell className="text-right">
                       <span className={cn(
@@ -295,7 +312,7 @@ export default function InventoryForecastPage() {
                                 </div>
                                 <div>
                                   <DialogTitle className="text-2xl font-semibold tracking-tight">Demand Projection: {product.name}</DialogTitle>
-                                  <DialogDescription className="text-base text-muted-foreground font-medium">Prophet time-series prediction with 95% confidence intervals.</DialogDescription>
+                                  <DialogDescription className="text-base text-muted-foreground font-medium">Prophet daily demand forecast with its 80% uncertainty interval.</DialogDescription>
                                 </div>
                               </div>
                             </DialogHeader>
