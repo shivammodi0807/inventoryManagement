@@ -51,6 +51,13 @@ export interface InventoryForecastItem {
   name: string;
   current_stock: number;
   ai_safety_stock: number | null;
+  /** Inputs of the safety stock formula Z × √(LT × σd² + d² × σLT²). */
+  safety_stock_inputs: {
+    avg_daily_demand: number;
+    demand_std_dev: number;
+    lead_time_days: number;
+    lead_time_std_dev_days: number;
+  };
   ai_predicted_demand_30d: number;
   /** Which calculation produced the demand numbers for this product. */
   forecast_method: 'ai_model' | 'sales_average';

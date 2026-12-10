@@ -174,3 +174,30 @@ test('forecast ignores AI predictions older than 48 hours', function () {
 
     expect(forecastFor($this->product->id)['forecast_method'])->toBe('sales_average');
 });
+
+test('forecast safety stock uses demand variation and the default lead time', function () {
+    // 6 units on each of the last 10 days, nothing on the other 20 of the 30-day window.
+    foreach (range(1, 10) as $daysAgo) {
+        sellProduct($this->product->id, $this->user->id, $this->warehouse->id, 6, daysAgo: $daysAgo);
+    }
+    // Cancelled orders don't count as demand.
+    sellProduct($this->product->id, $this->user->id, $this->warehouse->id, 500, daysAgo: 4, status: 'cancelled');
+
+    $forecast = forecastFor($this->product->id);
+
+    // No AI predictions, so d = 30-day sales average = 60 / 30 = 2 units/day.
+    // σd (sample std dev of the 30 daily values: ten 6s, twenty 0s, mean 2):
+    //   Σ(x − 2)² = 10×16 + 20×4 = 240;  σd² = 240 / 29 = 8.2759;  σd = 2.8768
+    // No lead-time prediction, so LT = 7 and σLT = 2 (defaults).
+    // SS = 1.65 × √(7 × 8.2759 + 2² × 2²) = 1.65 × √73.931 = 1.65 × 8.5983 = 14.19 → ceil = 15
+    // Reorder point = LT × d + SS = 7 × 2 + 15 = 29
+    expect($forecast['forecast_method'])->toBe('sales_average')
+        ->and($forecast['ai_safety_stock'])->toBe(15)
+        ->and($forecast['ai_reorder_point'])->toBe(29)
+        ->and($forecast['safety_stock_inputs'])->toEqual([
+            'avg_daily_demand' => 2.0,
+            'demand_std_dev' => round(sqrt(240 / 29), 4),
+            'lead_time_days' => 7.0,
+            'lead_time_std_dev_days' => 2.0,
+        ]);
+});

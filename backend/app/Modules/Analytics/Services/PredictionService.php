@@ -151,20 +151,6 @@ class PredictionService
         return true;
     }
 
-    /**
-     * Calculate Safety Stock based on AI predictions.
-     * Service Level = 95% (Z-score = 1.65)
-     */
-    public function calculateSafetyStock(int $productId, float $stdDevLeadTime, float $avgDailyDemand): float
-    {
-        // Safety Stock = Z * stdDev(LT) * SQRT(AvgDemand)
-        $zScore = 1.65; // 95%
-
-        $safetyStock = $zScore * $stdDevLeadTime * sqrt($avgDailyDemand);
-
-        return round($safetyStock);
-    }
-
     private function clearFutureDemandPredictions(int $productId): void
     {
         DB::table('predictions')

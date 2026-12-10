@@ -189,6 +189,10 @@ class ReportService
     public const METHOD_AI = 'ai_model';
     public const METHOD_SALES_AVERAGE = 'sales_average';
 
+    /** Used when the preferred supplier has no lead-time prediction. */
+    public const DEFAULT_LEAD_TIME_DAYS = 7.0;
+    public const DEFAULT_LEAD_TIME_STD_DEV_DAYS = 2.0;
+
     /**
      * Get inventory forecast integrating ML Predictions from Prophet model.
      *
@@ -214,6 +218,9 @@ class ReportService
             ->groupBy('sales_order_items.product_id')
             ->get()
             ->keyBy('product_id');
+
+        // 1b. Day-to-day variation of demand (σd) over the 30 complete days before today
+        $demandStdDevs = $this->dailyDemandStdDevs($startDate, $lookbackDays);
 
         // 2. Get recent AI Predictions for the next 30 days
         $aiPredictions = DB::table('predictions')
@@ -249,7 +256,7 @@ class ReportService
             ->get();
 
         // 4. Map forecasting data
-        $forecast = $products->map(function ($product) use ($velocity, $aiPredictions) {
+        $forecast = $products->map(function ($product) use ($velocity, $aiPredictions, $demandStdDevs) {
             $productVelocity = $velocity->get($product->id);
             $dailyVelocity = $productVelocity ? (float)$productVelocity->daily_velocity : 0;
             $stock = (int)$product->total_stock;
@@ -264,13 +271,13 @@ class ReportService
             $effectiveDailyDemand = $usesAi ? (float) $aiAvgDailyDemand : $dailyVelocity;
             $daysRemaining = $effectiveDailyDemand > 0 ? (int)floor($stock / $effectiveDailyDemand) : 999;
 
-            // Calculate dynamic safety stock using the 95% service level formula
-            // Safety Stock = Z (1.65) * stdDev(LT) * SQRT(AvgDemand)
-            $stdDevLt = $product->ai_lead_time_std_dev !== null ? (float)$product->ai_lead_time_std_dev : 2.0; // fallback 2 days
-            $aiSafetyStock = (int) round(1.65 * $stdDevLt * sqrt($effectiveDailyDemand));
-            
+            // Safety stock for variable demand and variable lead time (see SafetyStockCalculator)
+            $demandStdDev = $demandStdDevs[$product->id] ?? 0.0;
+            $expectedLt = $product->ai_lead_time ? (float)$product->ai_lead_time : self::DEFAULT_LEAD_TIME_DAYS;
+            $stdDevLt = $product->ai_lead_time_std_dev !== null ? (float)$product->ai_lead_time_std_dev : self::DEFAULT_LEAD_TIME_STD_DEV_DAYS;
+            $aiSafetyStock = SafetyStockCalculator::calculate($effectiveDailyDemand, $demandStdDev, $expectedLt, $stdDevLt);
+
             // Reorder point is expected lead time demand + safety stock
-            $expectedLt = $product->ai_lead_time ? (float)$product->ai_lead_time : 7.0; // fallback 7 days
             $aiReorderPoint = (int) round(($expectedLt * $effectiveDailyDemand) + $aiSafetyStock);
             
             return [
@@ -289,6 +296,13 @@ class ReportService
                 // AI Fields
                 'ai_predicted_demand_30d' => round($aiPredictedDemand30d),
                 'ai_safety_stock' => $aiSafetyStock,
+                // The inputs of the safety stock formula, so the number can be explained
+                'safety_stock_inputs' => [
+                    'avg_daily_demand' => round($effectiveDailyDemand, 4),
+                    'demand_std_dev' => round($demandStdDev, 4),
+                    'lead_time_days' => round($expectedLt, 4),
+                    'lead_time_std_dev_days' => round($stdDevLt, 4),
+                ],
                 'ai_reorder_point' => $aiReorderPoint,
                 'chart_data' => $productPredictions->map(function($p) {
                     return [
@@ -302,6 +316,41 @@ class ReportService
         })->sortBy('days_remaining')->values()->toArray();
 
         return $forecast;
+    }
+
+    /**
+     * Sample standard deviation of units sold per day, per product, over the
+     * $days complete days starting at $startDate (today excluded, it isn't over).
+     * Days without sales count as 0. Cancelled and deleted orders are ignored.
+     *
+     * @return array<int, float> product id => σd
+     */
+    private function dailyDemandStdDevs(string $startDate, int $days): array
+    {
+        $rows = DB::table('sales_order_items')
+            ->join('sales_orders', 'sales_order_items.sales_order_id', '=', 'sales_orders.id')
+            ->where('sales_orders.status', '!=', 'cancelled')
+            ->whereNull('sales_orders.deleted_at')
+            ->where('sales_orders.order_date', '>=', $startDate)
+            ->where('sales_orders.order_date', '<', now()->toDateString())
+            ->select(
+                'sales_order_items.product_id',
+                DB::raw('SUM(sales_order_items.quantity) as units')
+            )
+            ->groupBy('sales_order_items.product_id', 'sales_orders.order_date')
+            ->get()
+            ->groupBy('product_id');
+
+        $stdDevs = [];
+        foreach ($rows as $productId => $salesDays) {
+            // Days with sales; the remaining days of the window had 0 sales.
+            $values = array_pad($salesDays->pluck('units')->map(fn ($u) => (float) $u)->all(), $days, 0.0);
+            $mean = array_sum($values) / $days;
+            $sumSquares = array_sum(array_map(fn ($v) => ($v - $mean) ** 2, $values));
+            $stdDevs[(int) $productId] = sqrt($sumSquares / ($days - 1));
+        }
+
+        return $stdDevs;
     }
 
     /**

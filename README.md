@@ -152,12 +152,22 @@ flowchart LR
 
 | Quantity | Formula used |
 | --- | --- |
-| Daily demand *d* | Average of the product's AI predictions for the next 30 days |
+| Daily demand *d* | Average of the product's AI predictions for the next 30 days (or the sales average, see step 5) |
 | Days of stock left | current stock ÷ *d* |
-| Safety stock | 1.65 × σ<sub>LT</sub> × √*d* (σ<sub>LT</sub> = lead-time standard deviation in days; 1.65 ≈ 95% service level) |
-| Reorder point | expected lead time × *d* + safety stock |
+| Safety stock | Z × √( LT × σ<sub>d</sub>² + *d*² × σ<sub>LT</sub>² ), rounded up to whole units |
+| Reorder point | LT × *d* + safety stock |
 
-If a supplier has no lead-time model yet, 7 days (lead time) and 2 days (σ<sub>LT</sub>) are used. Note that this safety-stock formula is a simplified heuristic: the textbook version for variable lead times is Z × *d* × σ<sub>LT</sub>.
+The safety stock formula covers both risks during a lead time: demand being higher than average, and the delivery being late.
+
+- **Z = 1.65**: service-level factor. With Z = 1.65 there is about a 95% chance of not running out while waiting for a delivery.
+- ***d***: average daily demand (units/day), from the AI forecast or the 30-day sales average.
+- **σ<sub>d</sub>**: standard deviation of units sold per day over the last 30 complete days. Days without sales count as 0.
+- **LT**: expected lead time in days, from the supplier's lead-time model (7 days if there is none).
+- **σ<sub>LT</sub>**: standard deviation of that lead time in days (2 days if there is no model).
+
+Worked example: *d* = 10 units/day, σ<sub>d</sub> = 3, LT = 7 days, σ<sub>LT</sub> = 2 days →
+1.65 × √(7 × 3² + 10² × 2²) = 1.65 × √463 = 1.65 × 21.52 = 35.5 → **36 units** of safety stock,
+and a reorder point of 7 × 10 + 36 = **106 units**. The API returns these four inputs for every product as `safety_stock_inputs`.
 
 **5. Fallback to the sales average.** If a product has no AI predictions from the last 48 hours (no trained model, too little history, or the ML service was down during the nightly run), *d* is the average daily sales of the last 30 days instead. The API returns `forecast_method` (`ai_model` or `sales_average`) for every product, and the forecast page shows which one was used.
 
@@ -894,7 +904,6 @@ artillery run ml-service-scenarios.yml
 ## Known Limitations
 
 - **Demo data is synthetic.** The forecast accuracy in [EVALUATION.md](ml-service/EVALUATION.md) was measured on generated sales with a clean weekly pattern; real sales would score differently. Only one 14-day test window per product was evaluated, and the lead-time model's accuracy is not measured.
-- **Safety stock uses a simplified formula** (1.65 × σ<sub>LT</sub> × √*d*), not the textbook Z × *d* × σ<sub>LT</sub>.
 - **The lead-time model has only two features** (order month and a winter flag), so it mostly learns each supplier's average delay.
 - **Development servers.** Docker runs `php artisan serve` (4 workers) and a single uvicorn process; production would use PHP-FPM/Octane and multiple ML workers.
 
