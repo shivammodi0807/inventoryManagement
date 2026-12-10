@@ -135,7 +135,8 @@ class ReportService
                 // Display the dynamic AI reorder point if available
                 'reorder_point' => $item['ai_reorder_point'] ?? 0, 
                 // Suggest order quantity (e.g., 30 days of demand)
-                'reorder_quantity' => $item['ai_predicted_demand_30d'] ?? 50,
+                'reorder_quantity' => $item['predicted_demand_30d'] ?: 50,
+                'forecast_method' => $item['forecast_method'],
                 'total_stock' => $item['current_stock'],
                 'preferred_supplier' => $supplierData[$item['id']] ?? 'Unknown',
                 'status' => $item['status'],
@@ -180,12 +181,25 @@ class ReportService
 
 
     /**
+     * AI predictions older than this are ignored. The training job runs nightly,
+     * so 48 hours allows one missed run before falling back to the sales average.
+     */
+    public const AI_PREDICTION_MAX_AGE_HOURS = 48;
+
+    public const METHOD_AI = 'ai_model';
+    public const METHOD_SALES_AVERAGE = 'sales_average';
+
+    /**
      * Get inventory forecast integrating ML Predictions from Prophet model.
+     *
+     * Per product, demand comes from the Prophet forecast when recent predictions
+     * exist (forecast_method = "ai_model"); otherwise it falls back to the average
+     * daily sales of the last 30 days (forecast_method = "sales_average").
      */
     public function getInventoryForecast(): array
     {
         $lookbackDays = 30;
-        $startDate = now()->subDays($lookbackDays);
+        $startDate = now()->subDays($lookbackDays)->toDateString();
 
         // 1. Calculate Daily Sales Velocity per product (Historical 30d)
         $velocity = DB::table('sales_order_items')
@@ -201,11 +215,13 @@ class ReportService
             ->get()
             ->keyBy('product_id');
 
-        // 2. Get AI Predictions for the next 30 days
+        // 2. Get recent AI Predictions for the next 30 days
         $aiPredictions = DB::table('predictions')
             ->where('type', 'demand')
             ->where('target_date', '>=', now()->toDateString())
             ->where('target_date', '<=', now()->addDays(30)->toDateString())
+            ->where('created_at', '>=', now()->subHours(self::AI_PREDICTION_MAX_AGE_HOURS))
+            ->orderBy('target_date')
             ->get()
             ->groupBy('product_id');
 
@@ -226,7 +242,7 @@ class ReportService
                 'products.sku',
                 DB::raw('COALESCE(SUM(stock_levels.current_stock), 0) as total_stock'),
                 'lead_time_predictions.predicted_value as ai_lead_time',
-                'lead_time_predictions.confidence_upper as ai_lead_time_std_dev'
+                'lead_time_predictions.std_dev_days as ai_lead_time_std_dev'
             )
             ->whereNull('products.deleted_at')
             ->groupBy('products.id', 'products.name', 'products.sku', 'ai_lead_time', 'ai_lead_time_std_dev')
@@ -238,19 +254,20 @@ class ReportService
             $dailyVelocity = $productVelocity ? (float)$productVelocity->daily_velocity : 0;
             $stock = (int)$product->total_stock;
             
-            // Get AI predicted demand sum
+            // Use the AI forecast when this product has recent predictions,
+            // otherwise fall back to the 30-day sales average (sales velocity).
             $productPredictions = $aiPredictions->get($product->id, collect());
+            $usesAi = $productPredictions->isNotEmpty();
             $aiPredictedDemand30d = $productPredictions->sum('predicted_value');
-            $aiAvgDailyDemand = $aiPredictedDemand30d / 30;
-            
+            $aiAvgDailyDemand = $usesAi ? $productPredictions->avg('predicted_value') : 0.0;
+
+            $effectiveDailyDemand = $usesAi ? (float) $aiAvgDailyDemand : $dailyVelocity;
+            $daysRemaining = $effectiveDailyDemand > 0 ? (int)floor($stock / $effectiveDailyDemand) : 999;
+
             // Calculate dynamic safety stock using the 95% service level formula
             // Safety Stock = Z (1.65) * stdDev(LT) * SQRT(AvgDemand)
-            $stdDevLt = $product->ai_lead_time_std_dev ? (float)$product->ai_lead_time_std_dev : 2.0; // fallback 2 days
-            $aiSafetyStock = (int) round(1.65 * $stdDevLt * sqrt($aiAvgDailyDemand > 0 ? $aiAvgDailyDemand : $dailyVelocity));
-            
-            // Use AI demand for days remaining if available, else fallback to historical
-            $effectiveDailyDemand = $aiAvgDailyDemand > 0 ? $aiAvgDailyDemand : $dailyVelocity;
-            $daysRemaining = $effectiveDailyDemand > 0 ? (int)floor($stock / $effectiveDailyDemand) : 999;
+            $stdDevLt = $product->ai_lead_time_std_dev !== null ? (float)$product->ai_lead_time_std_dev : 2.0; // fallback 2 days
+            $aiSafetyStock = (int) round(1.65 * $stdDevLt * sqrt($effectiveDailyDemand));
             
             // Reorder point is expected lead time demand + safety stock
             $expectedLt = $product->ai_lead_time ? (float)$product->ai_lead_time : 7.0; // fallback 7 days
@@ -266,6 +283,9 @@ class ReportService
                 'days_remaining' => $daysRemaining,
                 'estimated_stock_out' => $daysRemaining < 999 ? now()->addDays($daysRemaining)->toDateString() : 'N/A',
                 'status' => $this->getForecastStatus($daysRemaining, $stock, $aiReorderPoint),
+                // Which calculation produced the demand numbers: "ai_model" or "sales_average"
+                'forecast_method' => $usesAi ? self::METHOD_AI : self::METHOD_SALES_AVERAGE,
+                'predicted_demand_30d' => (int) round($effectiveDailyDemand * 30),
                 // AI Fields
                 'ai_predicted_demand_30d' => round($aiPredictedDemand30d),
                 'ai_safety_stock' => $aiSafetyStock,

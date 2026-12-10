@@ -52,6 +52,10 @@ export interface InventoryForecastItem {
   current_stock: number;
   ai_safety_stock: number | null;
   ai_predicted_demand_30d: number;
+  /** Which calculation produced the demand numbers for this product. */
+  forecast_method: 'ai_model' | 'sales_average';
+  /** Expected units sold in the next 30 days, from whichever method was used. */
+  predicted_demand_30d: number;
   days_remaining: number;
   daily_velocity: number;
   estimated_stock_out: string;
