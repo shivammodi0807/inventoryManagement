@@ -24,6 +24,8 @@ class DatabaseSeeder extends Seeder
             SupplierSeeder::class,
             WarehouseSeeder::class,
             ProductSeeder::class,
+            // ~180 days of sales and purchase orders so the forecasting models have data to learn from.
+            DemoForecastDataSeeder::class,
         ]);
     }
 }
