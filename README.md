@@ -9,6 +9,30 @@
 
 ## Quick Start
 
+### With Docker (one command)
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose v2).
+
+```bash
+docker compose up --build
+```
+
+The first start builds the images, creates the database, seeds the demo data (users, 20 products,
+180 days of sales, supplier deliveries) and queues a first training run of the ML models.
+After a few minutes open **http://localhost:3000** and sign in with `admin@qollab.com` / `password`.
+
+| URL | Service |
+| --- | --- |
+| http://localhost:3000 | Next.js frontend |
+| http://localhost:8000 | Laravel API |
+| http://localhost:8001/docs | FastAPI ML service (interactive API docs) |
+| ws://localhost:8080 | Laravel Reverb (WebSocket) |
+| localhost:3307 | MySQL (user `qollab`, password `qollab`) |
+
+To start over with fresh demo data: `docker compose down -v && docker compose up --build`.
+
+### Without Docker
+
 ```bash
 # 1. Backend
 cd backend && cp .env.example .env && composer install
@@ -28,8 +52,10 @@ cd ../backend && php artisan queue:work     # Terminal 3 — queue worker
 
 cd ../frontend && npm run dev     # Terminal 3 — Next.js on :3000
 
-# 4. Optional: ML service
-cd ../ml-service && python -m venv venv && .\venv\Scripts\Activate.ps1
+# 4. ML service (Python 3.12 recommended)
+cd ../ml-service && python3 -m venv venv
+source venv/bin/activate          # macOS / Linux
+# .\venv\Scripts\Activate.ps1     # Windows (PowerShell)
 pip install -r requirements.txt
 uvicorn main:app --port 8001 --reload
 ```
@@ -299,7 +325,9 @@ NEXT_PUBLIC_REVERB_SCHEME="http"
 
 #### ML Service
 
-The ML service connects directly to MySQL using `mysql-connector-python`. The backend communicates with it via `ML_SERVICE_URL` (defined in `config/services.php`, defaults to `http://localhost:8001`). No separate `.env` file is needed for the ML service itself.
+The ML service reads its training data directly from MySQL using `mysql-connector-python`. It uses the same `DB_*` variable names as the backend and looks for them in this order: real environment variables, `ml-service/.env` (see `ml-service/.env.example`), then `backend/.env`. So for a local setup where `backend/.env` is already filled in, no extra configuration is needed.
+
+The backend communicates with it via `ML_SERVICE_URL` (defined in `config/services.php`, defaults to `http://localhost:8001`).
 
 ---
 
@@ -349,23 +377,22 @@ php artisan migrate:fresh --seed
 6. `CategorySeeder` — Product categories
 7. `SupplierSeeder` — Sample suppliers
 8. `WarehouseSeeder` — Sample warehouses
-9. `ProductSeeder` — Sample products with stock levels
+9. `ProductSeeder` — Sample products
+10. `DemoForecastDataSeeder` — 18 more products and ~180 days of sales orders for all 20 products (weekly pattern, trend, noise), 4 suppliers with ~90 purchase orders and real delivery dates, customers and stock levels. Uses a fixed random seed, so every run produces the same data; dates are counted back from today.
 
-> **Note**: `HistoricalDataSeeder` exists but is **not** called by `DatabaseSeeder`. Run it manually if you need historical sales/order data for ML training:
->
-> ```bash
-> php artisan db:seed --class=HistoricalDataSeeder
-> ```
+> **Note**: `HistoricalDataSeeder` is an older seeder that is **not** called by `DatabaseSeeder`. It writes stock-movement logs, which the ML service does not read, so it is not needed for forecasting.
 
 ---
 
 ### Step 5 — AI/ML Service Setup
 
+Use **Python 3.12** (the version the pinned dependencies and the Docker image are tested with).
+
 ```bash
 cd ml-service
 
 # Create a Python virtual environment
-python -m venv venv
+python3 -m venv venv          # Windows: python -m venv venv
 
 # Activate the virtual environment
 # Linux/macOS:
@@ -379,7 +406,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-**Dependencies installed**: FastAPI, Uvicorn, pandas, Prophet, scikit-learn, Pydantic, mysql-connector-python, python-dotenv.
+**Dependencies installed** (pinned versions in `requirements.txt`): FastAPI, Uvicorn, pandas, NumPy, Prophet, scikit-learn, joblib, Pydantic, mysql-connector-python, python-dotenv. For the tests, install `requirements-dev.txt` instead (adds pytest and httpx).
 
 > **Note on Prophet**: Prophet uses `cmdstanpy` as its backend. If installation fails:
 >
@@ -453,9 +480,26 @@ php artisan schedule:work
 
 #### Option B — Docker Compose
 
-<!-- TODO: No docker-compose.yml was found in the repository. Add one if containerized deployment is needed. -->
+`docker-compose.yml` at the repository root runs the whole system:
 
-Docker Compose is not currently configured for this project.
+| Service | What it runs |
+| --- | --- |
+| `mysql` | MySQL 8.4 (data kept in the `mysql-data` volume) |
+| `api` | Laravel API on :8000 with 4 PHP workers; runs migrations and, on an empty database, seeds demo data and queues a first ML training run |
+| `queue` | `php artisan queue:work` (background jobs, including model training) |
+| `scheduler` | `php artisan schedule:work` (nightly training at 02:00, stock-out check at 08:00) |
+| `reverb` | Laravel Reverb WebSocket server on :8080 |
+| `ml-service` | FastAPI + Prophet on :8001 (trained models kept in the `ml-models` volume) |
+| `frontend` | Next.js production build on :3000 |
+
+```bash
+docker compose up --build            # build and start everything (add -d to run in the background)
+docker compose logs -f api queue     # follow logs
+docker compose exec api php artisan migrate:fresh --seed   # reset to fresh demo data
+docker compose down                  # stop (add -v to also delete the database and models)
+```
+
+The compose file contains a fixed `APP_KEY` and simple database passwords for local demos only.
 
 #### Option C — Available Scripts
 

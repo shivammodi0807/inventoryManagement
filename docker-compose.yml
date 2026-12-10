@@ -1,0 +1,131 @@
+# One-command demo setup:  docker compose up --build
+# Frontend: http://localhost:3000   API: http://localhost:8000   ML service: http://localhost:8001/docs
+# The first start migrates and seeds demo data automatically (see backend/docker/entrypoint.sh).
+
+x-laravel-env: &laravel-env
+  # Demo-only key shared by all Laravel containers. Never reuse it outside local demos.
+  APP_KEY: "base64:1jP/r7RLu3ZS6CSplK8OyfjZkKrcAAg89brVQSJC6Fk="
+  APP_ENV: local
+  APP_DEBUG: "true"
+  APP_URL: http://localhost:8000
+  FRONTEND_URL: http://localhost:3000
+  SANCTUM_STATEFUL_DOMAINS: localhost:3000,127.0.0.1:3000,localhost:8000,127.0.0.1:8000
+  DB_CONNECTION: mysql
+  DB_HOST: mysql
+  DB_PORT: "3306"
+  DB_DATABASE: QollabInventory
+  DB_USERNAME: qollab
+  DB_PASSWORD: qollab
+  QUEUE_CONNECTION: database
+  CACHE_STORE: database
+  SESSION_DRIVER: database
+  BROADCAST_CONNECTION: reverb
+  # Laravel talks to Reverb over the Docker network; the browser uses localhost:8080.
+  REVERB_APP_ID: "100001"
+  REVERB_APP_KEY: qollab-demo-key
+  REVERB_APP_SECRET: qollab-demo-secret
+  REVERB_HOST: reverb
+  REVERB_PORT: "8080"
+  REVERB_SCHEME: http
+  ML_SERVICE_URL: http://ml-service:8001
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: QollabInventory
+      MYSQL_USER: qollab
+      MYSQL_PASSWORD: qollab
+      MYSQL_ROOT_PASSWORD: root
+    ports:
+      - "3307:3306" # 3307 on the host so it doesn't clash with a local MySQL
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uqollab", "-pqollab"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  api:
+    build: ./backend
+    # 4 PHP workers so one slow request (e.g. a bcrypt login) doesn't block all others.
+    # Laravel only honours PHP_CLI_SERVER_WORKERS together with --no-reload.
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
+    environment:
+      <<: *laravel-env
+      PHP_CLI_SERVER_WORKERS: "4"
+      RUN_MIGRATIONS: "true"
+      SEED_DEMO_DATA: "true"
+    ports:
+      - "8000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(@file_get_contents('http://127.0.0.1:8000/up') === false ? 1 : 0);"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+
+  queue:
+    build: ./backend
+    command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=900"]
+    environment: *laravel-env
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Runs routes/console.php: nightly model training and the daily stock-out check.
+  scheduler:
+    build: ./backend
+    command: ["php", "artisan", "schedule:work"]
+    environment: *laravel-env
+    depends_on:
+      api:
+        condition: service_healthy
+
+  reverb:
+    build: ./backend
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    environment: *laravel-env
+    ports:
+      - "8080:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  ml-service:
+    build: ./ml-service
+    environment:
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_DATABASE: QollabInventory
+      DB_USERNAME: qollab
+      DB_PASSWORD: qollab
+    ports:
+      - "8001:8001"
+    volumes:
+      - ml-models:/app/trained_models
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+        NEXT_PUBLIC_REVERB_APP_KEY: qollab-demo-key
+        NEXT_PUBLIC_REVERB_HOST: localhost
+        NEXT_PUBLIC_REVERB_PORT: "8080"
+        NEXT_PUBLIC_REVERB_SCHEME: http
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+
+volumes:
+  mysql-data:
+  ml-models:
