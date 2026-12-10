@@ -7,9 +7,9 @@ use App\Models\Inventory\Warehouse;
 use App\Modules\Inventory\Requests\WarehouseStoreRequest;
 use App\Modules\Inventory\Requests\WarehouseUpdateRequest;
 use App\Modules\Inventory\Resources\WarehouseResource;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
-use Illuminate\Http\JsonResponse;
 
 class WarehouseController extends Controller
 {

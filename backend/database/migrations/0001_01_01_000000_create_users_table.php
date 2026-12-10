@@ -20,8 +20,8 @@ return new class extends Migration
 
         Schema::create('permissions', function (Blueprint $table) {
             $table->bigIncrements('id');
-            $table->string('action'); //create ,edit ,delete
-            $table->string('resource'); //tables 
+            $table->string('action'); // create ,edit ,delete
+            $table->string('resource'); // tables
             $table->unique(['action', 'resource']);
             $table->timestamps();
         });
@@ -29,7 +29,7 @@ return new class extends Migration
         Schema::create('role_permission', function (Blueprint $table) {
             $table->foreignId('role_id')->constrained()->cascadeOnDelete();
             $table->foreignId('permission_id')->constrained()->cascadeOnDelete();
-            $table->primary(['role_id', "permission_id"]);
+            $table->primary(['role_id', 'permission_id']);
             $table->timestamps();
         });
 
@@ -67,10 +67,10 @@ return new class extends Migration
      */
     public function down(): void
     {
-        Schema::dropIfExists("role_permission");
-        Schema::dropIfExists("permissions");
+        Schema::dropIfExists('role_permission');
+        Schema::dropIfExists('permissions');
         Schema::dropIfExists('users');
-        Schema::dropIfExists("roles");
+        Schema::dropIfExists('roles');
         Schema::dropIfExists('password_reset_tokens');
         Schema::dropIfExists('sessions');
     }

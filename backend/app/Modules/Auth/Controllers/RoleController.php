@@ -55,7 +55,7 @@ class RoleController extends Controller
 
         $role = Role::create($data);
 
-        if (!empty($permissionIds)) {
+        if (! empty($permissionIds)) {
             $role->permissions()->sync($permissionIds);
         }
 

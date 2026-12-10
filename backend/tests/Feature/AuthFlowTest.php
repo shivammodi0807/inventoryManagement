@@ -1,11 +1,9 @@
 <?php
 
-use App\Models\Auth\User;
 use App\Models\Auth\Role;
-use Illuminate\Support\Facades\Hash;
-use function Pest\Laravel\postJson;
-use function Pest\Laravel\getJson;
+use App\Models\Auth\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
 
@@ -32,8 +30,8 @@ test('can login with valid credentials', function () {
     ]);
 
     $response->assertStatus(200)
-             ->assertJsonStructure(['id', 'email', 'full_name', 'role']);
-    
+        ->assertJsonStructure(['id', 'email', 'full_name', 'role']);
+
     $this->assertAuthenticatedAs($this->user);
 });
 
@@ -44,7 +42,7 @@ test('cannot login with invalid credentials', function () {
     ]);
 
     $response->assertStatus(422)
-             ->assertJsonValidationErrors(['email']);
+        ->assertJsonValidationErrors(['email']);
 
     $this->assertGuest();
 });
@@ -58,7 +56,7 @@ test('inactive user cannot login', function () {
     ]);
 
     $response->assertStatus(422)
-             ->assertJsonValidationErrors(['email']);
+        ->assertJsonValidationErrors(['email']);
 
     $this->assertGuest();
 });
@@ -69,12 +67,12 @@ test('can retrieve user data when authenticated', function () {
     $response = $this->withHeaders(['referer' => 'http://localhost:3000'])->getJson('/api/user');
 
     $response->assertStatus(200)
-             ->assertJsonPath('email', 'test@qollab.com');
+        ->assertJsonPath('email', 'test@qollab.com');
 });
 
 test('cannot retrieve user data when not authenticated', function () {
     $response = $this->withHeaders(['referer' => 'http://localhost:3000'])->getJson('/api/user');
-    
+
     $response->assertStatus(401);
 });
 
@@ -105,7 +103,7 @@ test('login requests are rate limited', function () {
     ]);
 
     $response->assertStatus(422)
-             ->assertJsonValidationErrors(['email']);
-             
+        ->assertJsonValidationErrors(['email']);
+
     $this->assertStringContainsString('Too many login attempts', $response->json('message'));
 });

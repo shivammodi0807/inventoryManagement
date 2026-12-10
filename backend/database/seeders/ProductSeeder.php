@@ -2,11 +2,11 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
-use App\Models\Inventory\Product;
-use App\Models\Inventory\Category;
-use App\Models\Inventory\Unit;
 use App\Models\Auth\User;
+use App\Models\Inventory\Category;
+use App\Models\Inventory\Product;
+use App\Models\Inventory\Unit;
+use Illuminate\Database\Seeder;
 
 class ProductSeeder extends Seeder
 {

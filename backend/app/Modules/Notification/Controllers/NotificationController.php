@@ -17,8 +17,8 @@ class NotificationController extends Controller
         $perPage = max(1, min(100, (int) $request->query('per_page', 20)));
         $unreadOnly = $request->boolean('unread_only');
 
-        $query = $unreadOnly 
-            ? $request->user()->unreadNotifications() 
+        $query = $unreadOnly
+            ? $request->user()->unreadNotifications()
             : $request->user()->notifications();
 
         $notifications = $query->latest()->paginate($perPage);

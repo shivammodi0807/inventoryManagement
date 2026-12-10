@@ -20,8 +20,8 @@ return new class extends Migration
             $table->text('address')->nullable();
             $table->string('city')->nullable();
             $table->string('country')->nullable();
-            $table->string('payment_terms')->nullable(); //Payment conditions
-            $table->decimal("rating", 2, 1)->nullable(); //suppier rating
+            $table->string('payment_terms')->nullable(); // Payment conditions
+            $table->decimal('rating', 2, 1)->nullable(); // suppier rating
             $table->boolean('is_active')->default(true);
             $table->timestamps();
 
@@ -39,7 +39,7 @@ return new class extends Migration
             $table->unsignedInteger('min_order_qty')->default(1);
             $table->timestamps();
 
-            $table->unique(['product_id', "supplier_id"]);
+            $table->unique(['product_id', 'supplier_id']);
         });
     }
 

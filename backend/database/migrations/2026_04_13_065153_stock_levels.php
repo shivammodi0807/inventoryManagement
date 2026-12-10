@@ -21,7 +21,7 @@ return new class extends Migration
             $table->timestamp('stock_verified_on');
             $table->timestamps();
 
-            $table->unique(["product_id", 'warehouse_id']);
+            $table->unique(['product_id', 'warehouse_id']);
             $table->index('product_id');
             $table->index('warehouse_id');
         });

@@ -17,8 +17,8 @@ class WarehouseUpdateRequest extends FormRequest
         $warehouseId = $this->route('warehouse');
 
         return [
-            'name'      => ['sometimes', 'required', 'string', 'max:255', "unique:warehouses,name,{$warehouseId}"],
-            'location'  => ['nullable', 'string', 'max:500'],
+            'name' => ['sometimes', 'required', 'string', 'max:255', "unique:warehouses,name,{$warehouseId}"],
+            'location' => ['nullable', 'string', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

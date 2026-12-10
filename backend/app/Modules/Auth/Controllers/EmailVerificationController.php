@@ -20,11 +20,11 @@ class EmailVerificationController extends Controller
     public function verify(Request $request, int $id, string $hash): JsonResponse
     {
         $user = User::find($id);
-        if (!$user) {
+        if (! $user) {
             abort(404, 'User not found.');
         }
 
-        if (!hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+        if (! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
             abort(403, 'Invalid verification link.');
         }
 
@@ -46,7 +46,7 @@ class EmailVerificationController extends Controller
     public function resend(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             abort(401);
         }
 

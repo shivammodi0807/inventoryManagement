@@ -12,7 +12,6 @@ use Symfony\Component\HttpFoundation\Response;
 
 class UnitController extends Controller
 {
-
     public function __construct(private UnitService $unitService) {}
 
     /**
@@ -21,9 +20,9 @@ class UnitController extends Controller
     public function index(Request $request)
     {
         $type = $request->query('type', null);
-        $sortBy = $request->query('sort_by', "name");
+        $sortBy = $request->query('sort_by', 'name');
         $sortOrder = $request->query('sort_order', 'asc');
-        $perPage = max(1, min(100, (int)$request->query('per_page', 15)));
+        $perPage = max(1, min(100, (int) $request->query('per_page', 15)));
 
         $units = $this->unitService->getUnits(
             $type,
@@ -31,6 +30,7 @@ class UnitController extends Controller
             $sortOrder,
             $perPage
         );
+
         return UnitResource::collection($units);
     }
 
@@ -62,12 +62,13 @@ class UnitController extends Controller
     {
         $unit = $this->unitService->getUnit($id);
 
-        if (!$unit) {
-            return  response()->json(
+        if (! $unit) {
+            return response()->json(
                 ['message' => 'Unit not found'],
                 Response::HTTP_NOT_FOUND
             );
         }
+
         return response()->json(new UnitResource($unit));
     }
 
@@ -89,9 +90,9 @@ class UnitController extends Controller
             $request->validated()
         );
 
-        if (!$unit) {
+        if (! $unit) {
             return response()->json(
-                ["message" => "Unit not found"],
+                ['message' => 'Unit not found'],
                 Response::HTTP_NOT_FOUND
             );
         }
@@ -109,15 +110,15 @@ class UnitController extends Controller
     {
         $deleted = $this->unitService->deleteUnit($id);
 
-        if (!$deleted) {
+        if (! $deleted) {
             return response()->json(
-                ['message' => "Unit not found"],
+                ['message' => 'Unit not found'],
                 Response::HTTP_NOT_FOUND
             );
         }
 
         return response()->json(
-            ['message' => "Unit deleted successfully"],
+            ['message' => 'Unit deleted successfully'],
             Response::HTTP_NO_CONTENT
         );
     }

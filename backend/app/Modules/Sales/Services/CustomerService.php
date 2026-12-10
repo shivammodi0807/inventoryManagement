@@ -12,10 +12,10 @@ class CustomerService
         $query = Customer::query();
 
         if (! empty($filters['search'])) {
-            $query->where(function($q) use ($filters) {
+            $query->where(function ($q) use ($filters) {
                 $q->where('name', 'like', "%{$filters['search']}%")
-                  ->orWhere('email', 'like', "%{$filters['search']}%")
-                  ->orWhere('phone', 'like', "%{$filters['search']}%");
+                    ->orWhere('email', 'like', "%{$filters['search']}%")
+                    ->orWhere('phone', 'like', "%{$filters['search']}%");
             });
         }
 
@@ -36,12 +36,14 @@ class CustomerService
     {
         $customer = Customer::findOrFail($id);
         $customer->update($data);
+
         return $customer;
     }
 
     public function deleteCustomer(int $id): bool
     {
         $customer = Customer::findOrFail($id);
+
         return $customer->delete();
     }
 }

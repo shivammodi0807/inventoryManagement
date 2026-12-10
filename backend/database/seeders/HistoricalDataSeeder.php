@@ -5,9 +5,9 @@ namespace Database\Seeders;
 use App\Models\Auth\User;
 use App\Models\Inventory\Product;
 use App\Models\Supplier\Supplier;
+use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Carbon\Carbon;
 use Illuminate\Support\Str;
 
 class HistoricalDataSeeder extends Seeder
@@ -22,14 +22,16 @@ class HistoricalDataSeeder extends Seeder
         $products = Product::where('is_active', true)->get();
         if ($products->isEmpty()) {
             $this->command->error('No active products found. Please run DatabaseSeeder first.');
+
             return;
         }
 
         $suppliers = Supplier::where('is_active', true)->get();
         $admin = User::first(); // Assuming at least one user exists
 
-        if (!$admin || $suppliers->isEmpty()) {
+        if (! $admin || $suppliers->isEmpty()) {
             $this->command->error('Missing users or suppliers.');
+
             return;
         }
 
@@ -48,33 +50,33 @@ class HistoricalDataSeeder extends Seeder
 
         foreach ($products as $product) {
             $baseDemand = rand(5, 20); // Average daily demand for this product
-            
+
             // To simulate stock constraints, we don't strictly calculate current stock day by day,
             // we are just seeding historical logs so the ML model can learn demand patterns.
-            
+
             for ($day = 0; $day <= $totalDays; $day++) {
                 $currentDate = $startDate->copy()->addDays($day);
-                
+
                 // --- 1. Generate Demand (Sales) ---
                 // Add seasonality
                 $isWeekend = $currentDate->isWeekend();
                 $month = $currentDate->month;
-                
+
                 // Weekly seasonality: 30% more on weekends
                 $weekendMultiplier = $isWeekend ? 1.3 : 1.0;
-                
+
                 // Yearly seasonality: Q4 (Nov, Dec) is 50% higher
                 $holidayMultiplier = in_array($month, [11, 12]) ? 1.5 : 1.0;
-                
+
                 // Trend: 1% growth MoM
                 $monthsElapsed = $startDate->diffInMonths($currentDate);
                 $trendMultiplier = 1 + ($monthsElapsed * 0.01);
-                
+
                 // Noise
                 $noise = rand(-2, 3);
-                
+
                 $dailyDemand = max(0, (int) round($baseDemand * $weekendMultiplier * $holidayMultiplier * $trendMultiplier) + $noise);
-                
+
                 // Sometimes zero demand (e.g., 5% chance)
                 if (rand(1, 100) <= 5) {
                     $dailyDemand = 0;
@@ -100,7 +102,7 @@ class HistoricalDataSeeder extends Seeder
                     $inventoryLogs = [];
                 }
             }
-            
+
             $this->command->getOutput()->progressAdvance();
         }
 
@@ -113,7 +115,7 @@ class HistoricalDataSeeder extends Seeder
 
         // --- 2. Generate Purchase Orders (Lead Time Data) ---
         $this->command->info('Generating purchase orders for lead time simulation...');
-        
+
         // Let's create ~2 POs per month for 25 months
         $totalPOs = 25 * 2;
         $poCount = 0;
@@ -122,11 +124,11 @@ class HistoricalDataSeeder extends Seeder
             // Random date in the last 25 months
             $orderDate = $startDate->copy()->addDays(rand(0, $totalDays - 15)); // Minus 15 to ensure delivery happens before today
             $supplier = $suppliers->random();
-            
+
             // Expected lead time: 5-7 days
             $expectedLeadTime = rand(5, 7);
             $expectedDelivery = $orderDate->copy()->addDays($expectedLeadTime);
-            
+
             // Actual lead time variance
             // Supplier 1 is always late, Supplier 2 is on time
             $delay = 0;
@@ -135,9 +137,9 @@ class HistoricalDataSeeder extends Seeder
                 $delay = rand(1, 4); // 1-4 days late
             } else {
                 // On time or early
-                $delay = rand(-1, 0); 
+                $delay = rand(-1, 0);
             }
-            
+
             // Winter months (Nov, Dec, Jan) cause more delays
             if (in_array($orderDate->month, [11, 12, 1])) {
                 $delay += rand(1, 3);
@@ -146,7 +148,7 @@ class HistoricalDataSeeder extends Seeder
             $actualDelivery = $expectedDelivery->copy()->addDays($delay);
 
             $poId = DB::table('purchase_orders')->insertGetId([
-                'order_number' => 'PO-' . strtoupper(Str::random(8)),
+                'order_number' => 'PO-'.strtoupper(Str::random(8)),
                 'supplier_id' => $supplier->id,
                 'status' => 'received',
                 'order_date' => $orderDate->toDateString(),
@@ -161,7 +163,7 @@ class HistoricalDataSeeder extends Seeder
             // Add 1-3 items to this PO, ensuring it does not exceed total products available
             $itemsCount = min(rand(1, 3), $products->count());
             $poProducts = $products->random($itemsCount);
-            
+
             foreach ($poProducts as $p) {
                 $qty = rand(50, 200);
                 $purchaseOrderItems[] = [

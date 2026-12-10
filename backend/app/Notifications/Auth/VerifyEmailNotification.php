@@ -28,7 +28,7 @@ class VerifyEmailNotification extends Notification
         $verifyUrl = $this->verificationUrl($notifiable);
         $appName = config('app.name', 'Qollab');
 
-        return (new MailMessage())
+        return (new MailMessage)
             ->subject("Verify your {$appName} email address")
             ->line("Thanks for signing up for {$appName}. Please confirm your email address by clicking the button below.")
             ->action('Verify Email', $verifyUrl)
@@ -61,6 +61,6 @@ class VerifyEmailNotification extends Notification
         // as /verify-email/{id}/{hash}?expires=...&signature=...
         $path = preg_replace('#^/api/email/verify/#', '/verify-email/', $parts['path'] ?? '');
 
-        return $frontendUrl . $path . ($query ? ('?' . $query) : '');
+        return $frontendUrl.$path.($query ? ('?'.$query) : '');
     }
 }

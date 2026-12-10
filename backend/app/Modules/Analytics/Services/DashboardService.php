@@ -3,12 +3,10 @@
 namespace App\Modules\Analytics\Services;
 
 use App\Models\Inventory\Product;
-use App\Models\Inventory\InventoryLog;
 use App\Models\Purchase\PurchaseOrder;
 use App\Models\Sales\SalesOrder;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
-use App\Modules\Analytics\Services\ReportService;
+use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
@@ -32,7 +30,7 @@ class DashboardService
             'widgets' => [
                 'low_stock_items' => $this->getLowStockItems(),
                 'recent_activity' => $this->getRecentActivity(),
-            ]
+            ],
         ];
     }
 
@@ -43,9 +41,10 @@ class DashboardService
 
     private function getStockOutSoonCount(): int
     {
-        $reportService = new ReportService();
+        $reportService = new ReportService;
         $forecast = $reportService->getInventoryForecast();
-        return count(array_filter($forecast, function($p) {
+
+        return count(array_filter($forecast, function ($p) {
             return $p['status'] === 'critical';
         }));
     }
@@ -141,9 +140,9 @@ class DashboardService
             if (isset($movements[$dateFormatted])) {
                 if (in_array($log->type, ['receipt', 'return'])) {
                     $movements[$dateFormatted]['received'] += $log->total_change;
-                } else if (in_array($log->type, ['sale', 'damage'])) {
+                } elseif (in_array($log->type, ['sale', 'damage'])) {
                     $movements[$dateFormatted]['issued'] += abs($log->total_change); // Ensure issued is positive
-                } else if ($log->type === 'adjustment') {
+                } elseif ($log->type === 'adjustment') {
                     if ($log->total_change > 0) {
                         $movements[$dateFormatted]['received'] += $log->total_change;
                     } else {
@@ -170,7 +169,7 @@ class DashboardService
         return $categories->map(function ($item) {
             return [
                 'name' => $item->name,
-                'value' => (float) $item->value
+                'value' => (float) $item->value,
             ];
         })->toArray();
     }

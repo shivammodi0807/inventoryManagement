@@ -30,21 +30,22 @@ class CheckForecastedStockouts extends Command
     public function handle()
     {
         $this->info('Calculating inventory forecasts...');
-        
-        $reportService = new ReportService();
+
+        $reportService = new ReportService;
         $forecast = $reportService->getInventoryForecast();
 
         // Filter items that are expected to run out within 7 days
-        $criticalItems = array_filter($forecast, function($item) {
+        $criticalItems = array_filter($forecast, function ($item) {
             return $item['status'] === 'critical';
         });
 
         if (empty($criticalItems)) {
             $this->info('No critical stock-outs predicted.');
+
             return;
         }
 
-        $this->info('Found ' . count($criticalItems) . ' critical items. Sending notifications...');
+        $this->info('Found '.count($criticalItems).' critical items. Sending notifications...');
 
         // Notify Admins and Managers
         $recipients = User::where('is_active', true)
@@ -54,6 +55,7 @@ class CheckForecastedStockouts extends Command
 
         if ($recipients->isEmpty()) {
             $this->warn('No recipients found to notify.');
+
             return;
         }
 

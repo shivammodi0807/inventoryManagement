@@ -219,13 +219,13 @@ class PurchaseOrderService
     /**
      * Create multiple POs by grouping products by their preferred supplier.
      *
-     * @param array<int, array{product_id:int, qty_to_order:int}> $productSelections
+     * @param  array<int, array{product_id:int, qty_to_order:int}>  $productSelections
      */
     public function bulkCreatePurchaseOrders(array $productSelections): array
     {
         return DB::transaction(function () use ($productSelections) {
             $productIds = collect($productSelections)->pluck('product_id')->toArray();
-            
+
             // Get product details with preferred suppliers and current cost price
             $products = DB::table('products')
                 ->leftJoin('product_supplier', 'products.id', '=', 'product_supplier.product_id')
@@ -238,10 +238,13 @@ class PurchaseOrderService
             $createdOrders = [];
 
             foreach ($products as $supplierId => $supplierProducts) {
-                if (!$supplierId) continue;
+                if (! $supplierId) {
+                    continue;
+                }
 
-                $items = $supplierProducts->map(function($p) use ($productSelections) {
+                $items = $supplierProducts->map(function ($p) use ($productSelections) {
                     $selection = collect($productSelections)->firstWhere('product_id', $p->id);
+
                     return [
                         'product_id' => $p->id,
                         'qty_ordered' => $selection['qty_to_order'],

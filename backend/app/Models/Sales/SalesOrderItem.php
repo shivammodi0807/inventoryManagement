@@ -3,6 +3,7 @@
 namespace App\Models\Sales;
 
 use App\Models\Inventory\Product;
+use App\Models\Inventory\Warehouse;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -38,6 +39,6 @@ class SalesOrderItem extends Model
 
     public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\App\Models\Inventory\Warehouse::class);
+        return $this->belongsTo(Warehouse::class);
     }
 }

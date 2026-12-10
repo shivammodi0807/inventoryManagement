@@ -75,9 +75,9 @@ class PurchaseOrder extends Model
 
             $year = now()->year;
             $prefix = "PO-{$year}-";
-            
+
             $last = static::withTrashed()
-                ->where('order_number', 'like', $prefix . '%')
+                ->where('order_number', 'like', $prefix.'%')
                 ->orderByDesc('id')
                 ->first();
 

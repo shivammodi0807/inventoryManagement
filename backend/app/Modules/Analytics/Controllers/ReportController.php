@@ -28,7 +28,7 @@ class ReportController extends Controller
         $period = $request->query('period', 'month');
         $from = $request->query('from');
         $to = $request->query('to');
-        
+
         return response()->json($this->service->getSalesPerformanceData($from, $to, $period));
     }
 
@@ -47,8 +47,8 @@ class ReportController extends Controller
     {
         $data = $this->service->getInventoryValuationData();
         $pdf = Pdf::loadView('analytics::inventory_valuation_pdf', $data);
-        
-        return $pdf->download("inventory-valuation-" . now()->format('Y-m-d') . ".pdf");
+
+        return $pdf->download('inventory-valuation-'.now()->format('Y-m-d').'.pdf');
     }
 
     /**
@@ -59,13 +59,13 @@ class ReportController extends Controller
         $period = $request->query('period', 'month');
         $from = $request->query('from');
         $to = $request->query('to');
-        
+
         $data = $this->service->getSalesPerformanceData($from, $to, $period);
         $pdf = Pdf::loadView('analytics::sales_summary_pdf', $data);
-        
-        return $pdf->download("sales-summary-" . ($from ? "{$from}-to-{$to}" : $period) . "-" . now()->format('Y-m-d') . ".pdf");
+
+        return $pdf->download('sales-summary-'.($from ? "{$from}-to-{$to}" : $period).'-'.now()->format('Y-m-d').'.pdf');
     }
-    
+
     /**
      * Get recent inventory logs for auditing.
      */
@@ -74,7 +74,7 @@ class ReportController extends Controller
         $from = $request->query('from');
         $to = $request->query('to');
         $perPage = $request->query('per_page', 15);
-        
+
         return response()->json($this->service->getInventoryLogs($from, $to, $perPage));
     }
 
@@ -93,8 +93,8 @@ class ReportController extends Controller
     {
         $data = $this->service->getLowStockData();
         $pdf = Pdf::loadView('analytics::low_stock_pdf', ['data' => $data]);
-        
-        return $pdf->download("low-stock-report-" . now()->format('Y-m-d') . ".pdf");
+
+        return $pdf->download('low-stock-report-'.now()->format('Y-m-d').'.pdf');
     }
 
     /**
@@ -104,11 +104,11 @@ class ReportController extends Controller
     {
         $from = $request->query('from');
         $to = $request->query('to');
-        
+
         $logs = $this->service->getInventoryLogs($from, $to);
         $pdf = Pdf::loadView('analytics::audit_logs_pdf', ['logs' => $logs]);
-        
-        return $pdf->download("inventory-audit-log-" . ($from ? "{$from}-to-{$to}" : now()->format('Y-m-d')) . ".pdf");
+
+        return $pdf->download('inventory-audit-log-'.($from ? "{$from}-to-{$to}" : now()->format('Y-m-d')).'.pdf');
     }
 
     /**
@@ -117,11 +117,11 @@ class ReportController extends Controller
     public function exportSupplierPerformance()
     {
         $data = $this->service->getSupplierPerformance();
-        
+
         // Convert arrays to objects for the view if necessary
         $pdf = Pdf::loadView('analytics::supplier_performance_pdf', json_decode(json_encode($data), true));
-        
-        return $pdf->download("supplier-performance-" . now()->format('Y-m-d') . ".pdf");
+
+        return $pdf->download('supplier-performance-'.now()->format('Y-m-d').'.pdf');
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Modules\Sales\Services;
 use App\Models\Sales\Invoice;
 use App\Models\Sales\SalesOrder;
 use App\Modules\Sales\Enums\InvoiceStatus;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -13,20 +14,20 @@ class InvoiceService
     /**
      * Get paginated invoices with filters.
      */
-    public function getInvoices(array $filters = [], int $perPage = 15): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    public function getInvoices(array $filters = [], int $perPage = 15): LengthAwarePaginator
     {
         $query = Invoice::with('salesOrder.customer');
 
         if (! empty($filters['search'])) {
             $search = $filters['search'];
-            $query->where(function($q) use ($search) {
+            $query->where(function ($q) use ($search) {
                 $q->where('invoice_number', 'like', "%{$search}%")
-                  ->orWhereHas('salesOrder', function($q) use ($search) {
-                      $q->where('order_number', 'like', "%{$search}%")
-                        ->orWhereHas('customer', function($q) use ($search) {
-                            $q->where('name', 'like', "%{$search}%");
-                        });
-                  });
+                    ->orWhereHas('salesOrder', function ($q) use ($search) {
+                        $q->where('order_number', 'like', "%{$search}%")
+                            ->orWhereHas('customer', function ($q) use ($search) {
+                                $q->where('name', 'like', "%{$search}%");
+                            });
+                    });
             });
         }
 
@@ -106,8 +107,8 @@ class InvoiceService
                 'notes' => $data['notes'] ?? null,
             ]);
 
-            $invoice->amount_paid = (float)$invoice->amount_paid + $paymentAmount;
-            $invoice->amount_due = (float)$invoice->total_amount - (float)$invoice->amount_paid;
+            $invoice->amount_paid = (float) $invoice->amount_paid + $paymentAmount;
+            $invoice->amount_due = (float) $invoice->total_amount - (float) $invoice->amount_paid;
 
             if ($invoice->amount_due <= 0) {
                 $invoice->status = InvoiceStatus::Paid->value;
@@ -129,11 +130,11 @@ class InvoiceService
     {
         $prefix = 'INV-';
         $number = strtoupper(Str::random(10));
-        
-        while (Invoice::where('invoice_number', $prefix . $number)->exists()) {
+
+        while (Invoice::where('invoice_number', $prefix.$number)->exists()) {
             $number = strtoupper(Str::random(10));
         }
 
-        return $prefix . $number;
+        return $prefix.$number;
     }
 }

@@ -16,8 +16,9 @@ class SalesOrderController extends Controller
     {
         $filters = $request->only(['status', 'customer_id', 'search']);
         $perPage = (int) $request->query('per_page', 15);
-        
+
         $orders = $this->service->getSalesOrders($filters, $perPage);
+
         return response()->json($orders);
     }
 
@@ -39,12 +40,14 @@ class SalesOrderController extends Controller
         ]);
 
         $order = $this->service->createSalesOrder($validated);
+
         return response()->json($order, Response::HTTP_CREATED);
     }
 
     public function show(int $id): JsonResponse
     {
         $order = $this->service->getSalesOrder($id);
+
         return response()->json($order);
     }
 
@@ -52,6 +55,7 @@ class SalesOrderController extends Controller
     {
         try {
             $order = $this->service->confirmSalesOrder($id);
+
             return response()->json($order);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -62,6 +66,7 @@ class SalesOrderController extends Controller
     {
         try {
             $order = $this->service->cancelSalesOrder($id);
+
             return response()->json($order);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -72,6 +77,7 @@ class SalesOrderController extends Controller
     {
         try {
             $order = $this->service->shipSalesOrder($id);
+
             return response()->json($order);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -82,6 +88,7 @@ class SalesOrderController extends Controller
     {
         try {
             $order = $this->service->deliverSalesOrder($id);
+
             return response()->json($order);
         } catch (\DomainException $e) {
             return response()->json(['message' => $e->getMessage()], Response::HTTP_UNPROCESSABLE_ENTITY);

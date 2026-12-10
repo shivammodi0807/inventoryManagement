@@ -37,6 +37,7 @@ class ProductController extends Controller
     public function stats(): JsonResponse
     {
         $stats = $this->productService->getProductStats();
+
         return response()->json($stats);
     }
 

@@ -32,7 +32,7 @@ class PermissionSeeder extends Seeder
             foreach ($actions as $action) {
                 Permission::firstOrCreate([
                     'action' => $action,
-                    'resource' => $resource
+                    'resource' => $resource,
                 ]);
             }
         }

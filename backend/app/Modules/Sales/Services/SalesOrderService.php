@@ -49,9 +49,9 @@ class SalesOrderService
     public function createSalesOrder(array $data): SalesOrder
     {
         return DB::transaction(function () use ($data) {
-            $total = collect($data['items'])->sum(fn($i) => (float)$i['unit_price'] * (int)$i['quantity']);
-            $tax = (float)($data['tax_amount'] ?? 0);
-            $discount = (float)($data['discount_amount'] ?? 0);
+            $total = collect($data['items'])->sum(fn ($i) => (float) $i['unit_price'] * (int) $i['quantity']);
+            $tax = (float) ($data['tax_amount'] ?? 0);
+            $discount = (float) ($data['discount_amount'] ?? 0);
             $grandTotal = $total + $tax - $discount;
 
             $order = SalesOrder::create([
@@ -74,7 +74,7 @@ class SalesOrderService
                     'warehouse_id' => $item['warehouse_id'],
                     'quantity' => $item['quantity'],
                     'unit_price' => $item['unit_price'],
-                    'subtotal' => (float)$item['unit_price'] * (int)$item['quantity'],
+                    'subtotal' => (float) $item['unit_price'] * (int) $item['quantity'],
                 ]);
             }
 
@@ -99,7 +99,7 @@ class SalesOrderService
             // Dispatch event for inventory deduction
             event(new SalesOrderConfirmed(
                 $order->id,
-                $order->items->map(fn($i) => [
+                $order->items->map(fn ($i) => [
                     'product_id' => $i->product_id,
                     'warehouse_id' => $i->warehouse_id,
                     'quantity' => $i->quantity,
@@ -150,7 +150,7 @@ class SalesOrderService
         return DB::transaction(function () use ($id) {
             $order = SalesOrder::findOrFail($id);
 
-            if (!$order->status->canCancel()) {
+            if (! $order->status->canCancel()) {
                 throw new DomainException("Order cannot be cancelled. Current status: {$order->status->value}");
             }
 
@@ -170,11 +170,11 @@ class SalesOrderService
     {
         $prefix = 'SO-';
         $number = strtoupper(Str::random(8));
-        
-        while (SalesOrder::where('order_number', $prefix . $number)->exists()) {
+
+        while (SalesOrder::where('order_number', $prefix.$number)->exists()) {
             $number = strtoupper(Str::random(8));
         }
 
-        return $prefix . $number;
+        return $prefix.$number;
     }
 }

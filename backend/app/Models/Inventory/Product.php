@@ -145,7 +145,7 @@ class Product extends Model
      */
     public function getImageUrlAttribute($value): ?string
     {
-        if (!$value) {
+        if (! $value) {
             return null;
         }
 
@@ -153,6 +153,6 @@ class Product extends Model
             return $value;
         }
 
-        return asset('storage/' . $value);
+        return asset('storage/'.$value);
     }
 }

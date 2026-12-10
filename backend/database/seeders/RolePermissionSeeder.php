@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Auth\Permission;
 use App\Models\Auth\Role;
 use App\Models\Auth\RolePermission;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class RolePermissionSeeder extends Seeder
@@ -64,7 +63,7 @@ class RolePermissionSeeder extends Seeder
     private function syncRole(string $roleName, iterable $permissions): void
     {
         $role = Role::where('name', $roleName)->first();
-        if (!$role) {
+        if (! $role) {
             return;
         }
 

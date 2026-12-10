@@ -4,6 +4,7 @@ namespace App\Modules\Inventory\Services;
 
 use App\Models\Inventory\Product;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -132,7 +133,7 @@ class ProductService
         $sku = $data['sku'] ?? $this->generateUniqueSku();
 
         $imageUrl = null;
-        if (isset($data['image']) && $data['image'] instanceof \Illuminate\Http\UploadedFile) {
+        if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
             $path = $data['image']->store('products', 'public');
             $imageUrl = $path;
         }
@@ -171,7 +172,7 @@ class ProductService
         }
 
         $imageUrl = $product->image_url;
-        if (isset($data['image']) && $data['image'] instanceof \Illuminate\Http\UploadedFile) {
+        if (isset($data['image']) && $data['image'] instanceof UploadedFile) {
             // Delete old image if exists
             if ($product->image_url && Storage::disk('public')->exists($product->image_url)) {
                 Storage::disk('public')->delete($product->image_url);
@@ -236,13 +237,14 @@ class ProductService
             ->orderBy('name')
             ->paginate($perPage);
     }
+
     /**
      * Generate a unique SKU.
      */
     private function generateUniqueSku(): string
     {
         do {
-            $sku = 'PROD-' . strtoupper(Str::random(6));
+            $sku = 'PROD-'.strtoupper(Str::random(6));
         } while (Product::where('sku', $sku)->exists());
 
         return $sku;

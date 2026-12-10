@@ -22,7 +22,7 @@ class HandleOverstockDetected
             ->where(function ($query) {
                 $query->whereHas('role.permissions', function ($q) {
                     $q->whereIn('action', ['edit', 'manage'])
-                      ->where('resource', 'product');
+                        ->where('resource', 'product');
                 })->orWhereHas('role', function ($q) {
                     $q->where('name', 'Admin');
                 });

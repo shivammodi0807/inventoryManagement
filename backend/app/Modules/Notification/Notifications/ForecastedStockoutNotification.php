@@ -39,7 +39,7 @@ class ForecastedStockoutNotification extends Notification implements ShouldQueue
             'days_remaining' => $this->daysRemaining,
             'estimated_date' => $this->estimatedDate,
             'priority' => 'warning',
-            'action_url' => "/dashboard/reports/forecast",
+            'action_url' => '/dashboard/reports/forecast',
         ];
     }
 

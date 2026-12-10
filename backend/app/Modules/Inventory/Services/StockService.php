@@ -53,7 +53,7 @@ class StockService
             // 2. Validate: if removing stock, ensure we don't go negative.
             if ($quantityBefore + $quantity < 0) {
                 throw new DomainException(
-                    "Insufficient stock. Available: {$quantityBefore}, Requested: " . abs($quantity)
+                    "Insufficient stock. Available: {$quantityBefore}, Requested: ".abs($quantity)
                 );
             }
 

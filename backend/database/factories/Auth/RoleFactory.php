@@ -96,7 +96,7 @@ class RoleFactory extends Factory
     private function ensurePermissionsSeeded(): void
     {
         if (Permission::query()->doesntExist()) {
-            (new PermissionSeeder())->run();
+            (new PermissionSeeder)->run();
         }
     }
 }
