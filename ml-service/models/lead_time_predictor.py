@@ -11,6 +11,7 @@ MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 os.makedirs(MODEL_DIR, exist_ok=True)
 
 MIN_ORDERS = 5
+FEATURES = ['month', 'is_winter']
 
 
 def _paths(supplier_id: int):
@@ -41,6 +42,13 @@ def extract_features(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def build_model() -> RandomForestRegressor:
+    # Use RandomForest for better handling of non-linear seasonal delays.
+    # oob_score=True gives an "out-of-bag" prediction for every order, made only
+    # by trees that never saw that order during training.
+    return RandomForestRegressor(n_estimators=50, random_state=42, oob_score=True)
+
+
 def train_lead_time_model(supplier_id: int, df: pd.DataFrame) -> dict:
     """
     Trains a model to predict lead time for a supplier.
@@ -52,13 +60,10 @@ def train_lead_time_model(supplier_id: int, df: pd.DataFrame) -> dict:
 
     df = extract_features(df)
 
-    X = df[['month', 'is_winter']]
+    X = df[FEATURES]
     y = df['actual_lead_time']
 
-    # Use RandomForest for better handling of non-linear seasonal delays.
-    # oob_score=True gives an "out-of-bag" prediction for every order, made only
-    # by trees that never saw that order during training.
-    model = RandomForestRegressor(n_estimators=50, random_state=42, oob_score=True)
+    model = build_model()
     model.fit(X, y)
 
     model_path, meta_path = _paths(supplier_id)

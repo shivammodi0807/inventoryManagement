@@ -147,7 +147,7 @@ flowchart LR
 
 **2. Demand forecast — Prophet.** One model per product, trained on its daily sales. Prophet models the trend and a weekly pattern (a yearly pattern is only used once there are 2+ years of history). It needs at least 30 days of history and predicts the next 30 days, with an 80% uncertainty interval. Predictions are rounded to whole units and never go below zero.
 
-**3. Lead time — Random Forest.** One model per supplier, using the order month and a winter flag (Nov–Jan) as features. It needs at least 5 delivered orders. Besides the predicted lead time, it reports the standard deviation of its errors, measured on "out-of-bag" orders that each tree did not see during training.
+**3. Lead time — Random Forest.** One model per supplier, using the order month and a winter flag (Nov–Jan) as features. It needs at least 5 delivered orders. Besides the predicted lead time, it reports the standard deviation of its errors, measured on "out-of-bag" orders that each tree did not see during training. On the demo data it is not more accurate than the supplier's average lead time (see [Known Limitations](#known-limitations)).
 
 **4. From forecast to reorder decisions** ([`ReportService::getInventoryForecast`](backend/app/Modules/Analytics/Services/ReportService.php)):
 
@@ -904,8 +904,8 @@ artillery run ml-service-scenarios.yml
 
 ## Known Limitations
 
-- **Demo data is synthetic.** The forecast accuracy in [EVALUATION.md](ml-service/EVALUATION.md) was measured on generated sales with a clean weekly pattern; real sales would score differently. The rolling backtest covers only the last 8 weeks, and the lead-time model's accuracy is not measured.
-- **The lead-time model has only two features** (order month and a winter flag), so it mostly learns each supplier's average delay.
+- **Demo data is synthetic.** The forecast accuracy in [EVALUATION.md](ml-service/EVALUATION.md) was measured on generated sales with a clean weekly pattern; real sales would score differently. The rolling backtest covers only the last 8 weeks.
+- **The lead-time model does not beat a simple average.** In the [evaluation](ml-service/EVALUATION.md#lead-time-model) its average error is 2.19 days against 2.06 days for predicting each supplier's mean lead time, and it is better for only 1 of 4 suppliers. With only the order month and a winter flag as features, it mostly learns the supplier's average delay. Its standard deviation is still what the safety stock uses.
 - **Development servers.** Docker runs `php artisan serve` (4 workers) and a single uvicorn process; production would use PHP-FPM/Octane and multiple ML workers.
 
 ---

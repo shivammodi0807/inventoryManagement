@@ -63,8 +63,31 @@ Averaged over the windows the product was tested in.
 | CH-STOOL-BL | 4 | 2.4 | 0.95 | 1.03 | 1.43 | 40.0% | 47.0% | 62.7% | Prophet |
 | CH-GAME-RD | 4 | 2.5 | 1.38 | 1.47 | 2.05 | 45.0% | 51.0% | 84.6% | Prophet |
 
+## Lead-time model
+
+- **Model:** the production Random Forest (features: order month and a winter flag), trained on each active supplier's fully received purchase orders. Suppliers with fewer than 5 delivered orders are skipped.
+- **Forest error:** out-of-bag MAE. Each order is predicted only by the trees that did not see it during training, so it is an honest error estimate without a separate test set.
+- **Baseline:** predict the supplier's mean lead time, computed leave-one-out: for each order, the mean of all the supplier's *other* orders, so the baseline never sees the order it predicts.
+- Orders without any out-of-bag prediction are left out of both MAEs; the table shows how many were scored.
+- **Overall:** simple average of the per-supplier MAEs.
+
+The Random Forest does NOT beat simply predicting the supplier's mean lead time: average MAE 2.19 vs 2.06 days (+6.0%), better for only 1 of 4 suppliers.
+
+| Supplier | Orders used | Orders scored | Mean lead time (days) | Forest MAE | Baseline MAE | Lower MAE |
+|---|---:|---:|---:|---:|---:|---|
+| Northwind Components | 22 | 22 | 5.5 | 0.54 | 0.87 | Forest |
+| Harbor Freight Partners | 21 | 21 | 9.1 | 3.01 | 2.73 | Mean |
+| Summit Furniture Co | 20 | 20 | 14.6 | 1.36 | 1.27 | Mean |
+| Rapid Gadgets Ltd | 21 | 21 | 7.2 | 3.85 | 3.39 | Mean |
+
+Skipped:
+
+- TechCorp Solutions: only 0 delivered orders, need 5
+- Global Logistics Inc: only 0 delivered orders, need 5
+
 ## Limitations
 
 - The demo data comes from a generator with a clean weekly pattern and a smooth trend, which suits both Prophet and seasonal naive. Real sales have promotions, stock-outs and holidays that this data does not contain.
 - 4 windows of 14 days cover the last 56 days only; seasonal effects longer than that (e.g. yearly) are not tested.
 - Prophet is retrained for every window, but its settings were not tuned per product.
+- The lead-time model only knows the order month, and each evaluated supplier has only 20-22 delivered orders, so its evaluation rests on small samples.

@@ -19,6 +19,11 @@ Metrics, per product and window:
   MAPE = mean absolute percentage error. Days with 0 actual sales are skipped,
          because a percentage error is undefined when the actual value is 0.
 
+Lead time: for every active supplier with at least 5 delivered orders, the
+Random Forest's out-of-bag error (each order predicted only by trees that did
+not see it) is compared with predicting the supplier's mean lead time,
+computed leave-one-out (the mean of all the supplier's other orders).
+
 Usage (from ml-service/, with the database seeded):
     python backtest.py                    # writes EVALUATION.md
     python backtest.py --output other.md
@@ -32,6 +37,7 @@ import numpy as np
 import pandas as pd
 
 import db
+from models import lead_time_predictor
 from models.demand_predictor import MIN_TRAINING_DAYS, build_model, forecast_to_rows, preprocess_data
 
 HOLDOUT_DAYS = 14
@@ -124,6 +130,93 @@ def winners(row: pd.Series) -> list:
     return [m for m in METHODS if np.isclose(row[f"{m}_mae"], best)]
 
 
+def lead_time_backtest(orders: pd.DataFrame) -> dict:
+    """
+    Out-of-bag MAE of the production lead-time forest vs a leave-one-out mean.
+
+    Orders that ended up in the bootstrap sample of every tree have no out-of-bag
+    prediction; they are left out of both MAEs so the two are compared on the same orders.
+    """
+    if len(orders) < lead_time_predictor.MIN_ORDERS:
+        raise ValueError(
+            f"only {len(orders)} delivered orders, need {lead_time_predictor.MIN_ORDERS}"
+        )
+    df = lead_time_predictor.extract_features(orders)
+    X = df[lead_time_predictor.FEATURES]
+    y = df["actual_lead_time"].to_numpy(dtype=float)
+    n = len(y)
+
+    model = lead_time_predictor.build_model()
+    model.fit(X, y)
+
+    oob_trees = np.zeros(n, dtype=int)
+    for in_bag in model.estimators_samples_:
+        out_of_bag = np.ones(n, dtype=bool)
+        out_of_bag[in_bag] = False
+        oob_trees += out_of_bag
+    scored = oob_trees > 0
+
+    leave_one_out_mean = (y.sum() - y) / (n - 1)
+    return {
+        "orders": n,
+        "orders_scored": int(scored.sum()),
+        "mean_lead_time": float(y.mean()),
+        "forest_mae": mae(y[scored], model.oob_prediction_[scored]),
+        "baseline_mae": mae(y[scored], leave_one_out_mean[scored]),
+    }
+
+
+def lead_time_verdict(rows: list) -> str:
+    df = pd.DataFrame(rows)
+    forest, baseline = float(df["forest_mae"].mean()), float(df["baseline_mae"].mean())
+    wins = int((df["forest_mae"] < df["baseline_mae"]).sum())
+    change = (forest - baseline) / baseline * 100
+    if forest < baseline:
+        return (
+            f"The Random Forest beats the supplier's mean lead time: average MAE {forest:.2f} vs "
+            f"{baseline:.2f} days ({change:+.1f}%), better for {wins} of {len(df)} suppliers."
+        )
+    return (
+        f"The Random Forest does NOT beat simply predicting the supplier's mean lead time: average MAE "
+        f"{forest:.2f} vs {baseline:.2f} days ({change:+.1f}%), better for only {wins} of {len(df)} suppliers."
+    )
+
+
+def lead_time_section(rows: list, skipped: list) -> list:
+    lines = [
+        "## Lead-time model",
+        "",
+        "- **Model:** the production Random Forest (features: order month and a winter flag), trained on each "
+        f"active supplier's fully received purchase orders. Suppliers with fewer than "
+        f"{lead_time_predictor.MIN_ORDERS} delivered orders are skipped.",
+        "- **Forest error:** out-of-bag MAE. Each order is predicted only by the trees that did not see it during "
+        "training, so it is an honest error estimate without a separate test set.",
+        "- **Baseline:** predict the supplier's mean lead time, computed leave-one-out: for each order, the mean "
+        "of all the supplier's *other* orders, so the baseline never sees the order it predicts.",
+        "- Orders without any out-of-bag prediction are left out of both MAEs; the table shows how many were scored.",
+        "- **Overall:** simple average of the per-supplier MAEs.",
+        "",
+    ]
+    if not rows:
+        return lines + ["No supplier has enough delivered orders to evaluate.", ""]
+
+    lines += [
+        lead_time_verdict(rows),
+        "",
+        "| Supplier | Orders used | Orders scored | Mean lead time (days) | Forest MAE | Baseline MAE | Lower MAE |",
+        "|---|---:|---:|---:|---:|---:|---|",
+    ]
+    for r in rows:
+        winner = "Forest" if r["forest_mae"] < r["baseline_mae"] else "Mean"
+        lines.append(
+            f"| {r['name']} | {r['orders']} | {r['orders_scored']} | {r['mean_lead_time']:.1f} | "
+            f"{r['forest_mae']:.2f} | {r['baseline_mae']:.2f} | {winner} |"
+        )
+    if skipped:
+        lines += ["", "Skipped:", ""] + [f"- {name}: {reason}" for name, reason in skipped]
+    return lines + [""]
+
+
 def verdict(avg_mae: dict) -> str:
     ranked = sorted(METHODS, key=lambda m: avg_mae[m])
     best = ranked[0]
@@ -147,7 +240,7 @@ def fmt(value: float, suffix: str = "", digits: int = 2) -> str:
     return "n/a" if np.isnan(value) else f"{value:.{digits}f}{suffix}"
 
 
-def build_report(results: list, skipped: list, starts: list) -> str:
+def build_report(results: list, skipped: list, starts: list, lead_rows: list, lead_skipped: list) -> str:
     df = pd.DataFrame(results)
     avg_mae = {m: float(df[f"{m}_mae"].mean()) for m in METHODS}
     avg_mape = {m: float(df[f"{m}_mape"].mean()) for m in METHODS}  # NaN windows are ignored
@@ -247,8 +340,9 @@ def build_report(results: list, skipped: list, starts: list) -> str:
     if skipped:
         lines += ["", "## Skipped", ""] + [f"- {sku}, window {label}: {reason}" for sku, label, reason in skipped]
 
+    lines += [""] + lead_time_section(lead_rows, lead_skipped)
+
     lines += [
-        "",
         "## Limitations",
         "",
         "- The demo data comes from a generator with a clean weekly pattern and a smooth trend, which suits "
@@ -257,8 +351,14 @@ def build_report(results: list, skipped: list, starts: list) -> str:
         f"- {len(starts)} windows of {HOLDOUT_DAYS} days cover the last {len(starts) * HOLDOUT_DAYS} days only; "
         "seasonal effects longer than that (e.g. yearly) are not tested.",
         "- Prophet is retrained for every window, but its settings were not tuned per product.",
-        "",
     ]
+    if lead_rows:
+        counts = [r["orders"] for r in lead_rows]
+        lines.append(
+            f"- The lead-time model only knows the order month, and each evaluated supplier has only "
+            f"{min(counts)}-{max(counts)} delivered orders, so its evaluation rests on small samples."
+        )
+    lines.append("")
     return "\n".join(lines)
 
 
@@ -290,7 +390,17 @@ def main():
     if not results:
         raise SystemExit("No product has enough history to backtest. Seed the database first.")
 
-    report = build_report(results, skipped, starts)
+    lead_rows, lead_skipped = [], []
+    for supplier_id, name in db.load_active_suppliers():
+        try:
+            row = lead_time_backtest(db.load_supplier_order_history(supplier_id))
+        except ValueError as exc:
+            lead_skipped.append((name, str(exc)))
+            continue
+        lead_rows.append({"name": name, **row})
+        print(f"{name:28} forest MAE {row['forest_mae']:5.2f}  mean MAE {row['baseline_mae']:5.2f}")
+
+    report = build_report(results, skipped, starts, lead_rows, lead_skipped)
     with open(args.output, "w", encoding="utf-8") as f:
         f.write(report)
     print(f"\nWrote {args.output}")

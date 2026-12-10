@@ -106,6 +106,11 @@ def load_products_with_sales() -> list:
     )
 
 
+def load_active_suppliers() -> list:
+    """[(supplier_id, name)] for every active supplier, as the Laravel training job uses."""
+    return _query("SELECT id, name FROM suppliers WHERE is_active = 1 ORDER BY id", ())
+
+
 def load_supplier_order_history(supplier_id: int) -> pd.DataFrame:
     """
     Delivered purchase orders for one supplier: order_date, expected_delivery,
