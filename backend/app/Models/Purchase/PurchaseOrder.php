@@ -22,6 +22,7 @@ class PurchaseOrder extends Model
         'status',
         'order_date',
         'exp_delivery',
+        'received_at',
         'total_amount',
         'description',
         'user_id',
@@ -31,6 +32,7 @@ class PurchaseOrder extends Model
         'status' => PurchaseOrderStatus::class,
         'order_date' => 'date',
         'exp_delivery' => 'date',
+        'received_at' => 'datetime',
         'total_amount' => 'decimal:2',
     ];
 
