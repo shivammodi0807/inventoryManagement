@@ -1,5 +1,15 @@
+# Load test for the Laravel API, logging in the same way the Next.js frontend does.
+#
+# Sanctum only starts a session for requests that look like they come from the
+# frontend (Origin/Referer in SANCTUM_STATEFUL_DOMAINS) and carry the
+# X-XSRF-TOKEN header. backend-processor.js copies the XSRF-TOKEN cookie into
+# that header after every response, like axios does in the browser.
+#
+# Run (with the database seeded):
+#   artillery run load-testing/backend-scenarios.yml --output load-testing/backend-results.json
 config:
   target: "http://localhost:8000"
+  processor: "./backend-processor.js"
   phases:
     - duration: 30
       arrivalRate: 2
@@ -12,14 +22,21 @@ config:
     headers:
       Accept: application/json
       X-Requested-With: XMLHttpRequest
+      Origin: "http://localhost:3000"
+      Referer: "http://localhost:3000/"
+  plugins:
+    metrics-by-endpoint: {}
 
 scenarios:
   - name: "Authenticated User Flow"
+    afterResponse: "captureXsrfToken"
     flow:
       - get:
           url: "/sanctum/csrf-cookie"
       - post:
           url: "/api/login"
+          headers:
+            X-XSRF-TOKEN: "{{ xsrfToken }}"
           json:
             email: "admin@qollab.com"
             password: "password"
@@ -31,6 +48,8 @@ scenarios:
           url: "/api/sales/orders"
       - post:
           url: "/api/sales/orders"
+          headers:
+            X-XSRF-TOKEN: "{{ xsrfToken }}"
           json:
             customer_id: 1
             order_date: "2026-05-10"

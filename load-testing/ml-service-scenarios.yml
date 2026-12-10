@@ -1,3 +1,9 @@
+# Load test for the ML service's real /predict endpoint (Prophet model loaded from disk).
+# Training is not part of this scenario: it runs once a night from the Laravel
+# scheduler, not per user request. Its duration is measured separately (see PERFORMANCE.md).
+#
+# Run (with the database seeded and models trained):
+#   artillery run load-testing/ml-service-scenarios.yml --output load-testing/ml-results.json
 config:
   target: "http://localhost:8001"
   phases:
@@ -11,6 +17,12 @@ config:
   defaults:
     headers:
       Content-Type: application/json
+  plugins:
+    # Report /health and /predict latency separately.
+    metrics-by-endpoint: {}
+  variables:
+    # Spread requests over the 20 seeded products, which all have trained models.
+    product_id: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 
 scenarios:
   - name: "Forecasting Predictions"
@@ -20,10 +32,5 @@ scenarios:
       - post:
           url: "/predict"
           json:
-            product_id: 1
-            horizon_days: 30
-      - post:
-          url: "/train/demand"
-          json:
-            product_id: 1
+            product_id: "{{ product_id }}"
             horizon_days: 30
