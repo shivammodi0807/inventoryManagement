@@ -1,5 +1,6 @@
 # Qollab
 
+[![CI](https://github.com/shivammodi0807/inventoryManagement/actions/workflows/ci.yml/badge.svg)](https://github.com/shivammodi0807/inventoryManagement/actions/workflows/ci.yml)
 ![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16.2-000000?logo=nextdotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.167-009688?logo=fastapi&logoColor=white)
