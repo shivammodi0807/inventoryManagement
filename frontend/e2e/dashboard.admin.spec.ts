@@ -12,12 +12,12 @@ test.describe("admin dashboard flows", () => {
     page,
   }) => {
     await page.goto("/dashboard/settings/users");
-    await expect(page.getByRole("heading", { name: /^users$/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /^user directory$/i })).toBeVisible();
     // Seeded admin should always be present.
     await expect(page.getByText("admin@qollab.com").first()).toBeVisible();
-    // Admin sees the "New user" CTA.
+    // Admin sees the "Provision User" CTA.
     await expect(
-      page.getByRole("link", { name: /new user/i }),
+      page.getByRole("link", { name: /provision user/i }),
     ).toBeVisible();
   });
 
@@ -26,7 +26,7 @@ test.describe("admin dashboard flows", () => {
   }) => {
     await page.goto("/dashboard/settings/users/new");
     await expect(
-      page.getByRole("heading", { name: /create a new user/i }),
+      page.getByText("Create a new user", { exact: true }),
     ).toBeVisible();
     await expect(page.getByLabel(/full name/i)).toBeVisible();
     await expect(page.getByLabel(/^email$/i)).toBeVisible();

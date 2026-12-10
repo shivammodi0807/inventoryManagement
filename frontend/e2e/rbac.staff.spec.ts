@@ -7,7 +7,7 @@ test.describe("staff RBAC guards", () => {
     await page.goto("/dashboard/settings/users/new");
     await expect(page.getByText(/403\s*[—-]\s*forbidden/i)).toBeVisible();
     await expect(
-      page.getByText(/administrator privileges/i),
+      page.getByText(/permission to provision new users/i),
     ).toBeVisible();
   });
 
@@ -15,7 +15,8 @@ test.describe("staff RBAC guards", () => {
     page,
   }) => {
     await page.goto("/dashboard/settings/users");
-    await expect(page.getByText(/403\s*[—-]\s*forbidden/i)).toBeVisible();
+    await expect(page.getByText(/administrative blockade/i)).toBeVisible();
+    await expect(page.getByText("admin@qollab.com")).toHaveCount(0);
   });
 
   test("staff can still reach their own /dashboard/account", async ({

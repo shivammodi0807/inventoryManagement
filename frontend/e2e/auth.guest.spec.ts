@@ -19,7 +19,7 @@ test.describe("public / unauthenticated routes", () => {
   }) => {
     await page.goto("/forgot-password");
     await expect(
-      page.getByRole("heading", { name: /forgot your password/i }),
+      page.getByText("Forgot your password?", { exact: true }),
     ).toBeVisible();
 
     await page.getByLabel(/email/i).fill("admin@qollab.com");
@@ -45,7 +45,7 @@ test.describe("public / unauthenticated routes", () => {
   test("login form rejects invalid credentials", async ({ page }) => {
     await page.goto("/login");
     await page.getByLabel(/email/i).fill("admin@qollab.com");
-    await page.getByLabel(/password/i).fill("wrong-password");
+    await page.getByLabel("Password", { exact: true }).fill("wrong-password");
     await page.getByRole("button", { name: /sign in/i }).click();
 
     await expect(page).toHaveURL(/\/login(\?|$)/);
