@@ -45,6 +45,19 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], storageState: STAFF_STATE },
     },
+    {
+      // README screenshots; skipped unless SCREENSHOTS=1 (see e2e/screenshots.spec.ts).
+      name: "screenshots",
+      testMatch: /screenshots\.spec\.ts/,
+      dependencies: ["setup"],
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: ADMIN_STATE,
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 2,
+        colorScheme: "dark",
+      },
+    },
   ],
 
   webServer: process.env.E2E_NO_WEBSERVER

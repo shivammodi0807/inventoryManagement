@@ -63,6 +63,17 @@ Averaged over the windows the product was tested in.
 | CH-STOOL-BL | 4 | 2.4 | 0.95 | 1.03 | 1.43 | 40.0% | 47.0% | 62.7% | Prophet |
 | CH-GAME-RD | 4 | 2.5 | 1.38 | 1.47 | 2.05 | 45.0% | 51.0% | 84.6% | Prophet |
 
+## Skipped
+
+- EL-WATCH-PLS, window 2026-11-26: only 7 training days, need 30
+- EL-WATCH-PLS, window 2026-11-12: only 0 training days, need 30
+- EL-WATCH-PLS, window 2026-10-29: only 0 training days, need 30
+- EL-WATCH-PLS, window 2026-10-15: only 0 training days, need 30
+- LT-DOCK-USBC, window 2026-11-26: only 7 training days, need 30
+- LT-DOCK-USBC, window 2026-11-12: only 0 training days, need 30
+- LT-DOCK-USBC, window 2026-10-29: only 0 training days, need 30
+- LT-DOCK-USBC, window 2026-10-15: only 0 training days, need 30
+
 ## Lead-time model
 
 - **Model:** the production Random Forest (features: order month and a winter flag), trained on each active supplier's fully received purchase orders. Suppliers with fewer than 5 delivered orders are skipped.

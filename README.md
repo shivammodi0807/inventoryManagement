@@ -19,15 +19,21 @@ model. On the seeded demo data, over 4 rolling two-week test windows, the foreca
 
 ## Screenshots & demo
 
-<!--
-  TODO: add screenshots and a demo video.
-  Note: the root .gitignore ignores a `docs/` folder, so put images in e.g. `assets/screenshots/`.
-  Example: ![Inventory forecast](assets/screenshots/forecast.png)
--->
+Real pages of the seeded demo, captured automatically (see [Regenerating the screenshots](#regenerating-the-screenshots)).
 
 | Dashboard | Inventory forecast |
 | --- | --- |
-| _Screenshot coming soon_ | _Screenshot coming soon_ |
+| [![Dashboard](assets/screenshots/dashboard.png)](assets/screenshots/dashboard.png) | [![Inventory forecast](assets/screenshots/forecast.png)](assets/screenshots/forecast.png) |
+| KPI cards, stock movements and stock value by category. | Each product's 30-day demand, safety stock and days of stock left, labelled "AI model" or "Sales average". |
+| **Stock-out alerts** | **Purchase order** |
+| [![Notification panel](assets/screenshots/notification.png)](assets/screenshots/notification.png) | [![Purchase order detail](assets/screenshots/purchase-order.png)](assets/screenshots/purchase-order.png) |
+| Real-time notifications created by the daily `inventory:check-forecasts` job. | A purchase order with its lines, supplier and actions (receive stock, export PDF). |
+
+**Roles & permissions**
+
+[![Roles and permissions](assets/screenshots/permissions.png)](assets/screenshots/permissions.png)
+
+Roles with their user counts; each role's permissions are edited per resource and action.
 
 **Demo video:** _link coming soon_
 
@@ -53,8 +59,8 @@ Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or D
 docker compose up --build
 ```
 
-The first start builds the images, creates the database, seeds the demo data (users, 20 products,
-180 days of sales, supplier deliveries) and queues a first training run of the ML models.
+The first start builds the images, creates the database, seeds the demo data (users, 20 products
+with 180 days of sales, 2 newly launched products, supplier deliveries) and queues a first training run of the ML models.
 After a few minutes open **http://localhost:3000** and sign in with `admin@qollab.com` / `password`.
 
 | URL | Service |
@@ -205,6 +211,18 @@ The E2E tests need the API running with seeded data; `npm run test:e2e` starts t
 One E2E test changes the admin's name and password and then changes them back.
 
 Load test results are in [PERFORMANCE.md](PERFORMANCE.md).
+
+### Regenerating the screenshots
+
+[`frontend/e2e/screenshots.spec.ts`](frontend/e2e/screenshots.spec.ts) logs in as the admin and saves the five images above to `assets/screenshots/` (1440×900, 2× pixel density, dark theme). It only runs when `SCREENSHOTS=1` is set, so it is never part of the normal E2E run. With a freshly seeded Docker stack (the first training run has finished):
+
+```bash
+docker compose exec api php artisan inventory:check-forecasts   # creates the stock-out alerts
+cd frontend
+SCREENSHOTS=1 E2E_NO_WEBSERVER=1 npx playwright test --project=screenshots
+```
+
+The script fails instead of capturing a misleading image if, for example, the forecast page doesn't show both an "AI model" and a "Sales average" product or there is no alert.
 
 ---
 
@@ -512,7 +530,7 @@ php artisan migrate:fresh --seed
 7. `SupplierSeeder` — Sample suppliers
 8. `WarehouseSeeder` — Sample warehouses
 9. `ProductSeeder` — Sample products
-10. `DemoForecastDataSeeder` — 18 more products and ~180 days of sales orders for all 20 products (weekly pattern, trend, noise), 4 suppliers with ~90 purchase orders and real delivery dates, customers and stock levels. Uses a fixed random seed, so every run produces the same data; dates are counted back from today.
+10. `DemoForecastDataSeeder` — 18 more products and ~180 days of sales orders for all 20 products (weekly pattern, trend, noise), 4 suppliers with ~90 purchase orders and real delivery dates, customers and stock levels. It also adds 2 "recently launched" products with only 21 days of sales: too little to train a model on, so the forecast uses their sales average. Uses a fixed random seed, so every run produces the same data; dates are counted back from today.
 
 > **Note**: `HistoricalDataSeeder` is an older seeder that is **not** called by `DatabaseSeeder`. It writes stock-movement logs, which the ML service does not read, so it is not needed for forecasting.
 
