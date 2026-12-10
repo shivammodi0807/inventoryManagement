@@ -1,82 +1,114 @@
+import os
+from datetime import date
+from typing import Optional
+
+import joblib
 import pandas as pd
 from prophet import Prophet
-import joblib
-import os
 
-MODEL_DIR = "trained_models"
-if not os.path.exists(MODEL_DIR):
-    os.makedirs(MODEL_DIR)
+# Absolute path so the service works no matter which directory it is started from.
+MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "trained_models")
+os.makedirs(MODEL_DIR, exist_ok=True)
 
-def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
+MIN_TRAINING_DAYS = 30
+
+
+def _model_path(product_id: int) -> str:
+    return os.path.join(MODEL_DIR, f"demand_product_{product_id}.pkl")
+
+
+def preprocess_data(df: pd.DataFrame, end_date: Optional[date] = None) -> pd.DataFrame:
     """
     Fills in missing dates with 0 demand.
     Input df should have columns: 'ds' (date), 'y' (demand).
+
+    If end_date is given, the series is extended up to that date with zeros, so a
+    product that stopped selling is not forecast as if its last sale was yesterday.
     """
     if df.empty:
         return df
-        
+
+    df = df.copy()
     df['ds'] = pd.to_datetime(df['ds'])
-    
-    # Generate full date range
+    df = df.groupby('ds', as_index=False)['y'].sum()
+
     min_date = df['ds'].min()
     max_date = df['ds'].max()
+    if end_date is not None:
+        max_date = max(max_date, pd.Timestamp(end_date))
     all_dates = pd.date_range(start=min_date, end=max_date, freq='D')
-    
-    # Reindex to fill gaps with 0
-    df = df.set_index('ds')
-    df = df.reindex(all_dates, fill_value=0).reset_index()
-    df.rename(columns={'index': 'ds'}, inplace=True)
-    
-    return df
 
-def train_prophet_model(product_id: int, df: pd.DataFrame):
-    """
-    Trains a Prophet model for a specific product.
-    """
-    df = preprocess_data(df)
-    
-    if len(df) < 30:
-        raise ValueError("Not enough data to train Prophet model. Need at least 30 days.")
-        
-    model = Prophet(
-        yearly_seasonality=True,
+    df = df.set_index('ds').reindex(all_dates, fill_value=0)
+    df.index.name = 'ds'
+    return df.reset_index()
+
+
+def build_model() -> Prophet:
+    return Prophet(
+        # 'auto' lets Prophet switch yearly seasonality on only when there are
+        # 2+ years of history. Forcing it on with ~6 months of data makes the
+        # model invent a yearly curve it has never seen.
+        yearly_seasonality='auto',
         weekly_seasonality=True,
         daily_seasonality=False,
         changepoint_prior_scale=0.05
     )
-    
-    model.fit(df)
-    
-    # Save model
-    model_path = os.path.join(MODEL_DIR, f"demand_product_{product_id}.pkl")
-    joblib.dump(model, model_path)
-    
-    return model_path
 
-def predict_demand(product_id: int, horizon_days: int = 30) -> list:
+
+def fit_model(df: pd.DataFrame, end_date: Optional[date] = None) -> Prophet:
+    """Preprocesses and fits a Prophet model without saving it (also used by the backtest)."""
+    df = preprocess_data(df, end_date)
+
+    if len(df) < MIN_TRAINING_DAYS:
+        raise ValueError(
+            f"Not enough data to train Prophet model. Need at least {MIN_TRAINING_DAYS} days, got {len(df)}."
+        )
+
+    model = build_model()
+    model.fit(df)
+    return model
+
+
+def train_prophet_model(product_id: int, df: pd.DataFrame, end_date: Optional[date] = None) -> dict:
     """
-    Loads trained model and generates predictions.
+    Trains a Prophet model for a specific product and saves it to disk.
     """
-    model_path = os.path.join(MODEL_DIR, f"demand_product_{product_id}.pkl")
-    
-    if not os.path.exists(model_path):
-        raise FileNotFoundError(f"Model for product {product_id} not found. Train first.")
-        
-    model = joblib.load(model_path)
-    
-    future = model.make_future_dataframe(periods=horizon_days)
-    forecast = model.predict(future)
-    
-    # Get only the future predictions
-    future_forecast = forecast.tail(horizon_days)
-    
+    model = fit_model(df, end_date)
+    joblib.dump(model, _model_path(product_id))
+
+    history = model.history
+    return {
+        "training_days": int(len(history)),
+        "first_date": history['ds'].min().strftime("%Y-%m-%d"),
+        "last_date": history['ds'].max().strftime("%Y-%m-%d"),
+    }
+
+
+def forecast_to_rows(forecast: pd.DataFrame) -> list:
+    """Converts Prophet output to rows; demand can never be negative."""
     results = []
-    for _, row in future_forecast.iterrows():
+    for _, row in forecast.iterrows():
         results.append({
             "date": row['ds'].strftime("%Y-%m-%d"),
             "demand": max(0, int(round(row['yhat']))),
             "lower": max(0, int(round(row['yhat_lower']))),
             "upper": max(0, int(round(row['yhat_upper'])))
         })
-        
     return results
+
+
+def predict_demand(product_id: int, horizon_days: int = 30) -> list:
+    """
+    Loads trained model and generates predictions for the days after its training data.
+    """
+    model_path = _model_path(product_id)
+
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(f"Model for product {product_id} not found. Train first.")
+
+    model = joblib.load(model_path)
+
+    future = model.make_future_dataframe(periods=horizon_days, include_history=False)
+    forecast = model.predict(future)
+
+    return forecast_to_rows(forecast)

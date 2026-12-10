@@ -70,3 +70,11 @@ frontend/test-results/
 frontend/playwright-report/
 frontend/blob-report/
 frontend/.last-run.json
+# --- ML service (Python) ---
+__pycache__/
+*.pyc
+ml-service/trained_models/
+ml-service/.env
+ml-service/.venv/
+ml-service/venv/
+.pytest_cache/
