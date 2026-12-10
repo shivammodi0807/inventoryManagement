@@ -91,6 +91,21 @@ def load_daily_demand(product_id: int, before: Optional[date] = None) -> pd.Data
     return df
 
 
+def load_products_with_sales() -> list:
+    """[(product_id, sku, name)] for every product that has at least one non-cancelled sale."""
+    return _query(
+        """
+        SELECT DISTINCT p.id, p.sku, p.name
+        FROM products p
+        JOIN sales_order_items soi ON soi.product_id = p.id
+        JOIN sales_orders so ON so.id = soi.sales_order_id
+        WHERE so.status <> 'cancelled' AND so.deleted_at IS NULL AND p.deleted_at IS NULL
+        ORDER BY p.id
+        """,
+        (),
+    )
+
+
 def load_supplier_order_history(supplier_id: int) -> pd.DataFrame:
     """
     Delivered purchase orders for one supplier: order_date, expected_delivery,
