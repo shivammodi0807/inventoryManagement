@@ -312,7 +312,7 @@ export default function InventoryForecastPage() {
                                 </div>
                                 <div>
                                   <DialogTitle className="text-2xl font-semibold tracking-tight">Demand Projection: {product.name}</DialogTitle>
-                                  <DialogDescription className="text-base text-muted-foreground font-medium">Prophet time-series prediction with 95% confidence intervals.</DialogDescription>
+                                  <DialogDescription className="text-base text-muted-foreground font-medium">Prophet daily demand forecast with its 80% uncertainty interval.</DialogDescription>
                                 </div>
                               </div>
                             </DialogHeader>

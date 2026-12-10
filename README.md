@@ -2,10 +2,44 @@
 
 ![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel&logoColor=white)
 ![Next.js](https://img.shields.io/badge/Next.js-16.2-000000?logo=nextdotjs&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.110+-009688?logo=fastapi&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.167-009688?logo=fastapi&logoColor=white)
+![Prophet](https://img.shields.io/badge/Prophet-1.6-0668E1)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 
-> AI-powered enterprise inventory management system with demand forecasting, supplier lead-time prediction, and full-cycle procurement-to-sales workflows.
+Qollab is an inventory management system built as an MCA capstone project. A Laravel 12 REST API and
+a Next.js 16 dashboard cover products, multi-warehouse stock, purchase orders, sales orders, invoices
+and payments, with role-based permissions and real-time notifications over WebSockets (Laravel Reverb).
+A separate Python FastAPI service forecasts each product's daily demand with Prophet and each
+supplier's delivery time with a Random Forest; Laravel turns these into safety stock, reorder points and
+expected stock-out dates, and falls back to the 30-day sales average for any product without a current
+model. On the seeded demo data, the forecast's average error is 25% lower than that sales average
+([evaluation](ml-service/EVALUATION.md)).
+
+## Screenshots & demo
+
+<!--
+  TODO: add screenshots and a demo video.
+  Note: the root .gitignore ignores a `docs/` folder, so put images in e.g. `assets/screenshots/`.
+  Example: ![Inventory forecast](assets/screenshots/forecast.png)
+-->
+
+| Dashboard | Inventory forecast |
+| --- | --- |
+| _Screenshot coming soon_ | _Screenshot coming soon_ |
+
+**Demo video:** _link coming soon_
+
+## Demo login
+
+The seeders create three accounts (password `password` for all):
+
+| Role | Email |
+| --- | --- |
+| Admin | `admin@qollab.com` |
+| Manager | `manager@qollab.com` |
+| Staff | `staff@qollab.com` |
+
+These are for local demos only. See [Permission System](#permission-system) for what each role can do.
 
 ## Quick Start
 
@@ -45,22 +79,25 @@ php artisan migrate --seed && php artisan storage:link
 cd ../frontend && cp .env.example .env.local && npm install
 # Edit .env.local: set NEXT_PUBLIC_REVERB_APP_KEY to match backend
 
-# 3. Run (four terminals minimum)
-cd ../backend && php artisan serve     # Terminal 1 — Api servers
-cd ../backend && php artisan reverb:start     # Terminal 2 — websocket connection
-cd ../backend && php artisan queue:work     # Terminal 3 — queue worker
+# 3. Run (one terminal each)
+cd backend && php artisan serve              # Terminal 1 — API on :8000
+cd backend && php artisan reverb:start       # Terminal 2 — WebSocket server on :8080
+cd backend && php artisan queue:work         # Terminal 3 — queue worker
+cd backend && php artisan schedule:work      # Terminal 4 — scheduler (nightly training, stock-out check)
+cd frontend && npm run dev                   # Terminal 5 — Next.js on :3000
 
-cd ../frontend && npm run dev     # Terminal 3 — Next.js on :3000
-
-# 4. ML service (Python 3.12 recommended)
-cd ../ml-service && python3 -m venv venv
+# 4. ML service (Python 3.12 recommended) — Terminal 6
+cd ml-service && python3 -m venv venv
 source venv/bin/activate          # macOS / Linux
 # .\venv\Scripts\Activate.ps1     # Windows (PowerShell)
 pip install -r requirements.txt
 uvicorn main:app --port 8001 --reload
+
+# 5. Train the models once, instead of waiting for the nightly run
+cd backend && php artisan tinker --execute="dispatch_sync(new \App\Modules\Analytics\Jobs\TrainPredictiveModels);"
 ```
 
-### Ports at a Glance
+### Ports at a Glance (manual setup)
 
 | Service                    | Default Port            |
 | -------------------------- | ----------------------- |
@@ -72,8 +109,101 @@ uvicorn main:app --port 8001 --reload
 
 ---
 
+## Architecture
+
+```mermaid
+flowchart LR
+    U["Browser<br/>Next.js 16 frontend :3000"]
+    API["Laravel 12 API :8000"]
+    DB[("MySQL 8")]
+    Q["Queue worker<br/>(database queue)"]
+    S["Scheduler<br/>02:00 train models<br/>08:00 stock-out check"]
+    WS["Laravel Reverb<br/>WebSocket :8080"]
+    ML["FastAPI ML service :8001<br/>Prophet + Random Forest"]
+
+    U -- "REST, Sanctum session cookies" --> API
+    U <-->|"live notifications"| WS
+    API -- "broadcast events" --> WS
+    API -- "read / write" --> DB
+    API -- "queue jobs" --> Q
+    S -- "dispatch training job" --> Q
+    Q -- "HTTP: train, predict" --> ML
+    ML -- "read sales and delivery history" --> DB
+    Q -- "store predictions" --> DB
+```
+
+- The **frontend** is a Next.js app; the browser calls the Laravel API directly, authenticated with Sanctum SPA cookies.
+- The **API** handles all business logic and reads forecasts from the `predictions` table, so pages never wait for the ML service.
+- The **queue worker** runs the nightly `TrainPredictiveModels` job: it asks the ML service to retrain every model, fetches the new predictions and stores them in MySQL.
+- The **ML service** reads its training data straight from MySQL and keeps trained models on disk (`ml-service/trained_models/`).
+- **Reverb** pushes notifications (e.g. forecasted stock-outs, received purchase orders) to the browser in real time.
+
+## How forecasting works
+
+**1. Training data.** The ML service ([`ml-service/db.py`](ml-service/db.py)) reads:
+- *Demand:* units sold per product per day, from non-cancelled sales orders. Days without sales count as 0; today is left out because it isn't over yet.
+- *Lead time:* each supplier's fully received purchase orders, from the order date to the actual delivery date (`purchase_orders.received_at`).
+
+**2. Demand forecast — Prophet.** One model per product, trained on its daily sales. Prophet models the trend and a weekly pattern (a yearly pattern is only used once there are 2+ years of history). It needs at least 30 days of history and predicts the next 30 days, with an 80% uncertainty interval. Predictions are rounded to whole units and never go below zero.
+
+**3. Lead time — Random Forest.** One model per supplier, using the order month and a winter flag (Nov–Jan) as features. It needs at least 5 delivered orders. Besides the predicted lead time, it reports the standard deviation of its errors, measured on "out-of-bag" orders that each tree did not see during training.
+
+**4. From forecast to reorder decisions** ([`ReportService::getInventoryForecast`](backend/app/Modules/Analytics/Services/ReportService.php)):
+
+| Quantity | Formula used |
+| --- | --- |
+| Daily demand *d* | Average of the product's AI predictions for the next 30 days |
+| Days of stock left | current stock ÷ *d* |
+| Safety stock | 1.65 × σ<sub>LT</sub> × √*d* (σ<sub>LT</sub> = lead-time standard deviation in days; 1.65 ≈ 95% service level) |
+| Reorder point | expected lead time × *d* + safety stock |
+
+If a supplier has no lead-time model yet, 7 days (lead time) and 2 days (σ<sub>LT</sub>) are used. Note that this safety-stock formula is a simplified heuristic: the textbook version for variable lead times is Z × *d* × σ<sub>LT</sub>.
+
+**5. Fallback to the sales average.** If a product has no AI predictions from the last 48 hours (no trained model, too little history, or the ML service was down during the nightly run), *d* is the average daily sales of the last 30 days instead. The API returns `forecast_method` (`ai_model` or `sales_average`) for every product, and the forecast page shows which one was used.
+
+**6. How accurate is it?** [`ml-service/backtest.py`](ml-service/backtest.py) hides the last 14 days of each product's history, trains on the rest, and compares the forecast with what was actually sold. Results on the seeded demo data ([full report](ml-service/EVALUATION.md)):
+
+| | Prophet | 30-day sales average |
+| --- | ---: | ---: |
+| Average error (MAE, units/day) | **1.98** | 2.66 |
+| Average percentage error (MAPE) | **38.8%** | 48.6% |
+| Products where it is more accurate | **17 of 20** | 3 of 20 |
+
+The demo data is synthetic (generated with a clean weekly pattern, which suits Prophet), so results on real sales would differ.
+
+## Tests
+
+| Suite | Tests | What it covers |
+| --- | ---: | --- |
+| Backend — Pest (`backend/tests`) | 110 (305 assertions) | API modules, auth and permissions, stock and purchase orders, prediction sync and fallback (with `Http::fake()`) |
+| ML service — pytest (`ml-service/tests`) | 13 | Missing-date filling, refusing too little training data, `/predict` returns 30 rows that are never negative, error codes |
+| Frontend E2E — Playwright (`frontend/e2e`) | 15 | Login, signup, password reset, admin pages, staff access restrictions |
+
+All pass as of the latest commit. With the Docker stack running:
+
+```bash
+docker compose exec api ./vendor/bin/pest                # backend (in-memory SQLite, never touches MySQL)
+docker compose exec ml-service python -m pytest          # ML service
+cd frontend && npm ci && npx playwright install chromium
+E2E_NO_WEBSERVER=1 npx playwright test                   # E2E against http://localhost:3000
+```
+
+Without Docker: `cd backend && php artisan test`, and `cd ml-service && pip install -r requirements-dev.txt && python -m pytest`.
+The E2E tests need the API running with seeded data; `npm run test:e2e` starts the Next.js dev server for you.
+One E2E test changes the admin's name and password and then changes them back.
+
+Load test results are in [PERFORMANCE.md](PERFORMANCE.md).
+
+---
+
 ## Table of Contents
 
+- [Screenshots \& demo](#screenshots--demo)
+- [Demo login](#demo-login)
+- [Quick Start](#quick-start)
+- [Architecture](#architecture)
+- [How forecasting works](#how-forecasting-works)
+- [Tests](#tests)
 - [Overview](#overview)
 - [Tech Stack](#tech-stack)
 - [Prerequisites](#prerequisites)
@@ -91,6 +221,7 @@ uvicorn main:app --port 8001 --reload
 - [Scheduled Jobs \& Background Workers](#scheduled-jobs--background-workers)
 - [Troubleshooting](#troubleshooting)
 - [Running Tests](#running-tests)
+- [Known Limitations](#known-limitations)
 - [Deployment](#deployment)
 - [Contributing](#contributing)
 - [License](#license)
@@ -99,31 +230,14 @@ uvicorn main:app --port 8001 --reload
 
 ## Overview
 
-Qollab is a full-stack, modular inventory management platform built for small-to-medium enterprises. It combines a **Laravel 12** REST API, a **Next.js 16** dashboard SPA, and a **FastAPI** machine-learning micro-service into a single cohesive system.
-
-The platform covers the entire inventory lifecycle — from procurement (purchase orders, supplier management) through warehousing (multi-warehouse stock tracking, adjustments) to sales (orders, invoices, payments). An AI/ML service provides **demand forecasting** using Facebook Prophet and **supplier lead-time prediction** using scikit-learn Random Forest models, enabling proactive reorder decisions and automated low-stock alerts.
-
-Key features include role-based access control (Admin / Manager / Staff / Guest) with granular per-resource permissions, real-time WebSocket notifications via Laravel Reverb, PDF export for purchase orders and invoices (via DomPDF), a comprehensive reporting and analytics dashboard (inventory valuation, sales performance, supplier scorecards, audit logs), and end-to-end dark/light theme support.
-
-### Architecture
-
-```mermaid
-flowchart LR
-    FE["Next.js 16<br/>:3000"] <-->|"Axios + SPA Cookies"| BE["Laravel 12 API<br/>:8000"]
-    BE <-->|HTTP| ML["FastAPI ML<br/>:8001"]
-    BE --> DB[(MySQL<br/>QollabInventory)]
-    ML -->|"mysql-connector-python"| DB
-    BE <-->|"Reverb"| WS["WebSocket<br/>:8080"]
-    FE <-->|"pusher-js"| WS
-```
-
 ### Key Features
 
 - **Inventory Management** — Products, categories, units, multi-warehouse stock levels, stock adjustments & receiving
 - **Procurement** — Purchase orders with status workflow (Draft → Submitted → Confirmed → Received / Cancelled), bulk PO creation, PDF export
 - **Sales** — Customers, sales orders (Pending → Confirmed → Shipped → Delivered / Cancelled), invoicing, payment tracking
 - **Supplier Management** — Supplier CRUD, product-supplier linking, supplier performance metrics
-- **AI/ML Forecasting** — Demand prediction (Prophet), lead-time prediction (Random Forest), automated stockout alerts
+- **AI/ML Forecasting** — Demand prediction (Prophet), lead-time prediction (Random Forest), safety stock and reorder points, daily stock-out alerts, fallback to the sales average (see [How forecasting works](#how-forecasting-works))
+- **PDF Export** — Purchase orders and invoices (DomPDF)
 - **Real-time Notifications** — WebSocket push via Laravel Reverb, in-app notification center
 - **Reports & Analytics** — Dashboard KPIs, inventory valuation, sales performance, low-stock, audit logs, supplier performance, inventory forecast
 - **RBAC** — Role-based access with granular permissions per resource and action
@@ -153,18 +267,20 @@ flowchart LR
 | **Backend Testing**      | Pest PHP                      | 3.x       |
 | **Database**             | MySQL                         | 8.0+      |
 | **Queue Driver**         | Database                      | —         |
-| **ML Framework**         | FastAPI                       | ≥ 0.110   |
-| **Demand Forecasting**   | Facebook Prophet              | ≥ 1.1.5   |
-| **Lead-Time Prediction** | scikit-learn (Random Forest)  | ≥ 1.4.1   |
-| **ML Data**              | pandas                        | ≥ 2.2.1   |
-| **Python**               | Python                        | ≥ 3.10    |
-| **Load Testing**         | Artillery                     | —         |
+| **ML Framework**         | FastAPI                       | 0.167     |
+| **Demand Forecasting**   | Prophet                       | 1.6       |
+| **Lead-Time Prediction** | scikit-learn (Random Forest)  | 1.10      |
+| **ML Data**              | pandas                        | 3.1       |
+| **Python**               | Python                        | 3.12      |
+| **ML Testing**           | pytest                        | 9.x       |
+| **Load Testing**         | Artillery                     | 2.x       |
+| **Containers**           | Docker Compose                | v2        |
 
 ---
 
 ## Prerequisites
 
-Install the following tools before proceeding. Verify each with the command shown.
+With Docker you only need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (see [Quick Start](#quick-start)). For a manual setup, install the following tools. Verify each with the command shown.
 
 | Tool         | Min. Version | Verify Command       | Download                                          |
 | ------------ | ------------ | -------------------- | ------------------------------------------------- |
@@ -173,7 +289,7 @@ Install the following tools before proceeding. Verify each with the command show
 | **PHP**      | 8.2          | `php --version`      | [php.net](https://www.php.net/downloads)          |
 | **Composer** | 2.x          | `composer --version` | [getcomposer.org](https://getcomposer.org/)       |
 | **MySQL**    | 8.0          | `mysql --version`    | [dev.mysql.com](https://dev.mysql.com/downloads/) |
-| **Python**   | 3.10         | `python --version`   | [python.org](https://www.python.org/downloads/)   |
+| **Python**   | 3.12         | `python --version`   | [python.org](https://www.python.org/downloads/)   |
 | **pip**      | 22.x         | `pip --version`      | Bundled with Python                               |
 | **Git**      | 2.x          | `git --version`      | [git-scm.com](https://git-scm.com/)               |
 
@@ -191,9 +307,8 @@ Qollab/
 │   ├── app/
 │   │   ├── Console/Commands/   # Artisan commands (forecast checks)
 │   │   ├── Http/               # Base controller, middleware
-│   │   ├── Jobs/               # Queued jobs (ML model training)
 │   │   ├── Models/             # Eloquent models (Auth, Inventory, Purchase, Sales, Supplier, Analytics)
-│   │   ├── Modules/            # Domain modules (Auth, Inventory, PurchaseOrder, Sales, Supplier, Notification, Analytics)
+│   │   ├── Modules/            # Domain modules (Auth, Inventory, PurchaseOrder, Sales, Supplier, Notification, Analytics); Analytics/Jobs holds the ML training job
 │   │   ├── Notifications/      # Notification classes
 │   │   ├── Policies/           # Authorization policies
 │   │   ├── Providers/          # Service providers
@@ -202,8 +317,8 @@ Qollab/
 │   ├── config/                 # Framework config (cors, sanctum, reverb, etc.)
 │   ├── database/
 │   │   ├── factories/          # Model factories
-│   │   ├── migrations/         # 26 migration files
-│   │   └── seeders/            # 11 seeder files (roles, users, products, etc.)
+│   │   ├── migrations/         # 28 migration files
+│   │   └── seeders/            # 12 seeder files (roles, users, products, demo sales history)
 │   ├── routes/                 # api.php, web.php, console.php, channels.php
 │   ├── tests/                  # Pest PHP tests (Feature & Unit)
 │   ├── composer.json
@@ -218,13 +333,20 @@ Qollab/
 │   ├── package.json
 │   └── .env.local
 ├── ml-service/                 # FastAPI ML micro-service
-│   ├── main.py                 # FastAPI entry point
-│   ├── models/                 # Demand & lead-time predictor modules
-│   ├── requirements.txt
-│   └── venv/                   # Python virtual environment (local)
-└── load-testing/               # Artillery load test scenarios & results
-    ├── backend-scenarios.yml
-    └── ml-service-scenarios.yml
+│   ├── main.py                 # FastAPI entry point (train / predict endpoints)
+│   ├── db.py                   # Loads sales and delivery history from MySQL
+│   ├── models/                 # Prophet demand and Random Forest lead-time models
+│   ├── backtest.py             # Accuracy check against the sales-average baseline
+│   ├── EVALUATION.md           # Backtest results
+│   ├── tests/                  # pytest suite
+│   ├── requirements.txt        # Pinned runtime dependencies
+│   └── requirements-dev.txt    # + pytest, httpx
+├── load-testing/               # Artillery load test scenarios & results
+│   ├── backend-scenarios.yml
+│   ├── backend-processor.js    # Copies the XSRF cookie into a header, like the browser
+│   └── ml-service-scenarios.yml
+├── docker-compose.yml          # Full stack in one command
+└── PERFORMANCE.md              # Load test results
 ```
 
 ---
@@ -357,7 +479,7 @@ php artisan storage:link
 # 1. Create the MySQL database
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS QollabInventory CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
-# 2. Run all migrations (26 migration files in chronological order)
+# 2. Run all migrations (28 migration files in chronological order)
 php artisan migrate
 
 # 3. Seed the database (roles, permissions, users, categories, units, suppliers, warehouses, products)
@@ -614,12 +736,15 @@ The backend exposes a RESTful API prefixed with `/api`. Authentication uses Lara
 
 ### ML Service Endpoints
 
-| Method | Endpoint           | Description                                  |
-| ------ | ------------------ | -------------------------------------------- |
-| `GET`  | `/health`          | Health check                                 |
-| `POST` | `/train/demand`    | Train demand forecasting model for a product |
-| `POST` | `/train/lead-time` | Train lead-time model for a supplier         |
-| `POST` | `/predict`         | Get demand predictions for a product         |
+| Method | Endpoint             | Body                                  | Description                                                       |
+| ------ | -------------------- | ------------------------------------- | ----------------------------------------------------------------- |
+| `GET`  | `/health`            | –                                     | Health check                                                      |
+| `POST` | `/train/demand`      | `{"product_id": 1}`                   | Train a Prophet model on the product's daily sales                |
+| `POST` | `/train/lead-time`   | `{"supplier_id": 3}`                  | Train a Random Forest on the supplier's delivered orders          |
+| `POST` | `/predict`           | `{"product_id": 1, "horizon_days": 30}` | Daily demand forecast (`date`, `demand`, `lower`, `upper`)      |
+| `POST` | `/predict/lead-time` | `{"supplier_id": 3, "month": 12}`     | Predicted lead time and its standard deviation, in days           |
+
+Errors: `404` if the model hasn't been trained, `422` if there is too little history to train (fewer than 30 days of sales or 5 delivered orders), `503` if MySQL is unreachable. Interactive docs: `http://localhost:8001/docs`.
 
 ### Permission System
 
@@ -660,7 +785,18 @@ php artisan queue:listen --tries=1
 
 ### ML Data Pipeline
 
-The `TrainPredictiveModels` job (dispatched daily at 02:00 via the scheduler) iterates all active products and suppliers. For each, it calls the FastAPI ML service via HTTP (`ML_SERVICE_URL`). The ML service reads historical sales/order data directly from MySQL via `mysql-connector-python`, trains a Prophet (demand) or RandomForest (lead-time) model, and returns predictions. The Laravel backend stores these predictions in the `predictions` table, which powers the dashboard forecast widgets and stockout alerts.
+The `TrainPredictiveModels` job (dispatched daily at 02:00 via the scheduler) iterates all active products and suppliers:
+
+1. For each product it calls `/train/demand`, then `/predict`, and stores the 30 daily predictions in the `predictions` table (`type = demand`).
+2. For each supplier it calls `/train/lead-time`, then `/predict/lead-time`, and stores one row with the predicted days and the standard deviation (`type = lead_time`, `std_dev_days`).
+3. If the ML service is unreachable, the job logs it and keeps the previous predictions; if a product has no model, its old predictions are removed.
+
+The forecast report, low-stock report and the 08:00 stock-out check read from the `predictions` table, falling back to the 30-day sales average as described in [How forecasting works](#how-forecasting-works). With Docker, a first training run is queued automatically after seeding; manually, run it once with:
+
+```bash
+cd backend
+php artisan tinker --execute="dispatch_sync(new \App\Modules\Analytics\Jobs\TrainPredictiveModels);"
+```
 
 ---
 
@@ -675,9 +811,9 @@ The `TrainPredictiveModels` job (dispatched daily at 02:00 via the scheduler) it
 | 5   | `Vite manifest not found`                                   | Backend Vite assets not built                  | Run `cd backend && npm run build`                                                                        |
 | 6   | `Connection refused` on port 8080                           | Reverb not running                             | Run `php artisan reverb:start` or set `BROADCAST_CONNECTION=log` to disable                              |
 | 7   | `ModuleNotFoundError: No module named 'prophet'`            | Prophet not installed                          | Run `pip install prophet` inside the venv. On Windows, install C++ Build Tools first                     |
-| 8   | `ERROR: No matching distribution found for prophet`         | Python version too old or missing dependencies | Use Python 3.10+. Try: `pip install pystan==2.19.1.1 && pip install prophet`                             |
-| 9   | Frontend shows blank page / 500                             | API unreachable                                | Verify `NEXT_PUBLIC_API_URL` matches the running backend URL                                             |
+| 8   | `ERROR: No matching distribution found for prophet`         | Python version without Prophet wheels          | Use Python 3.12 (the tested version), or run the ML service with Docker                                  || 9   | Frontend shows blank page / 500                             | API unreachable                                | Verify `NEXT_PUBLIC_API_URL` matches the running backend URL                                             |
 | 10  | `Permission denied` errors in dashboard                     | User role lacks permission                     | Log in as `admin@qollab.com` or grant permissions via Settings → Roles                                   |
+| 11  | Forecast page shows "Sales average" for every product       | Models not trained yet, or ML service down     | Start the ML service and run the training job (see [ML Data Pipeline](#ml-data-pipeline))                |
 
 ---
 
@@ -692,18 +828,33 @@ php artisan test
 ./vendor/bin/pest
 ```
 
-Tests use an **in-memory SQLite** database (configured in `phpunit.xml`), so your MySQL data is not affected.
+Tests use an **in-memory SQLite** database. `phpunit.xml` forces this (and the other test settings) even when the shell or Docker defines `DB_CONNECTION=mysql`, so your MySQL data is not affected.
+
+### ML Service Tests (pytest)
+
+```bash
+cd ml-service
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+The tests use in-memory data and a temporary model folder; they don't need MySQL.
 
 ### Frontend E2E Tests (Playwright)
+
+The E2E tests log in as the seeded users, so the Laravel API (and Reverb) must be running with seeded data, e.g. via `docker compose up`.
 
 ```bash
 cd frontend
 
 # Install Playwright browsers (first time only)
-npx playwright install
+npx playwright install chromium
 
-# Run all E2E tests (starts dev server automatically)
+# Run all E2E tests (starts the Next.js dev server automatically)
 npm run test:e2e
+
+# Or test an already running frontend, e.g. the Docker one on :3000
+E2E_NO_WEBSERVER=1 npx playwright test
 
 # Run with interactive UI
 npm run test:e2e:ui
@@ -724,17 +875,28 @@ npm run lint
 
 ### Load Testing (Artillery)
 
+Results and the test setup are in [PERFORMANCE.md](PERFORMANCE.md).
+
 ```bash
 # Install Artillery globally
 npm install -g artillery
 
-# Run backend load tests
+# Run backend load tests (creates one sales order per virtual user; re-seed afterwards)
 cd load-testing
 artillery run backend-scenarios.yml
 
-# Run ML service load tests
+# Run ML service load tests (models must be trained first)
 artillery run ml-service-scenarios.yml
 ```
+
+---
+
+## Known Limitations
+
+- **Demo data is synthetic.** The forecast accuracy in [EVALUATION.md](ml-service/EVALUATION.md) was measured on generated sales with a clean weekly pattern; real sales would score differently. Only one 14-day test window per product was evaluated, and the lead-time model's accuracy is not measured.
+- **Safety stock uses a simplified formula** (1.65 × σ<sub>LT</sub> × √*d*), not the textbook Z × *d* × σ<sub>LT</sub>.
+- **The lead-time model has only two features** (order month and a winter flag), so it mostly learns each supplier's average delay.
+- **Development servers.** Docker runs `php artisan serve` (4 workers) and a single uvicorn process; production would use PHP-FPM/Octane and multiple ML workers.
 
 ---
 
