@@ -48,7 +48,7 @@
                     <strong style="color: #111827; font-size: 18px;">SupplySense Inventory</strong><br>
                     123 Business Avenue, Suite 100<br>
                     Tech City, TC 54321<br>
-                    support@supplysense.com
+                    support@supplysense.example
                 </td>
             </tr>
         </table>
