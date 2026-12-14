@@ -10,7 +10,7 @@ fi
 # Copy the settings from docker-compose into .env. Environment variables alone
 # are not enough: `php artisan serve` starts its worker process with only a few
 # variables passed through, so the workers would read .env and miss them.
-env | grep -E '^(APP_KEY|APP_ENV|APP_DEBUG|APP_URL|FRONTEND_URL|SANCTUM_STATEFUL_DOMAINS|DB_[A-Z_]+|QUEUE_CONNECTION|CACHE_STORE|SESSION_DRIVER|BROADCAST_CONNECTION|REVERB_[A-Z_]+|ML_SERVICE_URL)=' |
+env | grep -E '^(APP_KEY|APP_ENV|APP_DEBUG|APP_URL|FRONTEND_URL|SANCTUM_STATEFUL_DOMAINS|SESSION_[A-Z_]+|LOG_[A-Z_]+|DB_[A-Z_]+|QUEUE_CONNECTION|CACHE_STORE|BROADCAST_CONNECTION|REVERB_[A-Z_]+|ML_SERVICE_URL)=' |
 while IFS= read -r line; do
     key=${line%%=*}
     value=${line#*=}
@@ -39,5 +39,24 @@ if [ "$RUN_MIGRATIONS" = "true" ]; then
         fi
     fi
 fi
+
+# Serve uploaded product images at /storage (public/storage -> storage/app/public).
+if [ ! -e public/storage ]; then
+    php artisan storage:link --no-interaction > /dev/null
+fi
+
+# Production: cache config, routes, views and events once per container start.
+if [ "$APP_ENV" = "production" ]; then
+    php artisan optimize --no-interaction
+fi
+
+# PHP-FPM workers run as www-data and must be able to write logs, caches and uploads
+# created above by root.
+if [ "$(id -u)" = "0" ] && id www-data > /dev/null 2>&1; then
+    chown -R www-data:www-data storage bootstrap/cache
+fi
+
+# Lets the production healthcheck know this container finished preparing.
+touch /tmp/ready
 
 exec "$@"
