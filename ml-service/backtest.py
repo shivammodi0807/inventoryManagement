@@ -119,9 +119,7 @@ def evaluate_window(series: pd.DataFrame, test_start: pd.Timestamp) -> dict:
 
 def window_starts(last_day: date) -> list:
     """First day of each test window, most recent window first."""
-    return [
-        pd.Timestamp(last_day - timedelta(days=offset + HOLDOUT_DAYS - 1)) for offset in WINDOW_OFFSETS
-    ]
+    return [pd.Timestamp(last_day - timedelta(days=offset + HOLDOUT_DAYS - 1)) for offset in WINDOW_OFFSETS]
 
 
 def winners(row: pd.Series) -> list:
@@ -138,9 +136,7 @@ def lead_time_backtest(orders: pd.DataFrame) -> dict:
     prediction; they are left out of both MAEs so the two are compared on the same orders.
     """
     if len(orders) < lead_time_predictor.MIN_ORDERS:
-        raise ValueError(
-            f"only {len(orders)} delivered orders, need {lead_time_predictor.MIN_ORDERS}"
-        )
+        raise ValueError(f"only {len(orders)} delivered orders, need {lead_time_predictor.MIN_ORDERS}")
     df = lead_time_predictor.extract_features(orders)
     X = df[lead_time_predictor.FEATURES]
     y = df["actual_lead_time"].to_numpy(dtype=float)
@@ -225,9 +221,7 @@ def verdict(avg_mae: dict) -> str:
         f"({avg_mae[other]:.2f})"
         for other in ranked[1:]
     )
-    sentence = (
-        f"{LABELS[best]} has the lowest average MAE ({avg_mae[best]:.2f} units/day): {comparisons}."
-    )
+    sentence = f"{LABELS[best]} has the lowest average MAE ({avg_mae[best]:.2f} units/day): {comparisons}."
     if best != "prophet" and avg_mae["prophet"] > avg_mae["seasonal"]:
         sentence += (
             f" Prophet does not beat seasonal naive: its average MAE is "
@@ -254,9 +248,7 @@ def build_report(results: list, skipped: list, starts: list, lead_rows: list, le
         else:
             ties += 1
 
-    windows = [
-        f"{s.date()} to {(s + pd.Timedelta(days=HOLDOUT_DAYS - 1)).date()}" for s in starts
-    ]
+    windows = [f"{s.date()} to {(s + pd.Timedelta(days=HOLDOUT_DAYS - 1)).date()}" for s in starts]
     n_products = df["sku"].nunique()
 
     lines = [
@@ -313,9 +305,7 @@ def build_report(results: list, skipped: list, starts: list, lead_rows: list, le
             continue
         w_mae = {m: float(w[f"{m}_mae"].mean()) for m in METHODS}
         lowest = LABELS[min(METHODS, key=lambda m: w_mae[m])]
-        lines.append(
-            f"| {label} | {len(w)} | " + " | ".join(f"{w_mae[m]:.2f}" for m in METHODS) + f" | {lowest} |"
-        )
+        lines.append(f"| {label} | {len(w)} | " + " | ".join(f"{w_mae[m]:.2f}" for m in METHODS) + f" | {lowest} |")
 
     lines += [
         "",
@@ -323,8 +313,11 @@ def build_report(results: list, skipped: list, starts: list, lead_rows: list, le
         "",
         "Averaged over the windows the product was tested in.",
         "",
-        "| Product | Windows | Avg actual/day | " + " | ".join(f"{LABELS[m]} MAE" for m in METHODS)
-        + " | " + " | ".join(f"{LABELS[m]} MAPE" for m in METHODS) + " | Lowest MAE |",
+        "| Product | Windows | Avg actual/day | "
+        + " | ".join(f"{LABELS[m]} MAE" for m in METHODS)
+        + " | "
+        + " | ".join(f"{LABELS[m]} MAPE" for m in METHODS)
+        + " | Lowest MAE |",
         "|---|---:|---:|" + "---:|" * (2 * len(METHODS)) + "---|",
     ]
     for sku, p in df.groupby("sku", sort=False):
@@ -333,8 +326,10 @@ def build_report(results: list, skipped: list, starts: list, lead_rows: list, le
         lowest = LABELS[min(METHODS, key=lambda m: p_mae[m])]
         lines.append(
             f"| {sku} | {len(p)} | {p['actual_mean'].mean():.1f} | "
-            + " | ".join(f"{p_mae[m]:.2f}" for m in METHODS) + " | "
-            + " | ".join(fmt(p_mape[m], "%", 1) for m in METHODS) + f" | {lowest} |"
+            + " | ".join(f"{p_mae[m]:.2f}" for m in METHODS)
+            + " | "
+            + " | ".join(fmt(p_mape[m], "%", 1) for m in METHODS)
+            + f" | {lowest} |"
         )
 
     if skipped:

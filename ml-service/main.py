@@ -1,5 +1,4 @@
 from datetime import date, timedelta
-from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -27,7 +26,7 @@ class PredictRequest(BaseModel):
 
 class PredictLeadTimeRequest(BaseModel):
     supplier_id: int
-    month: Optional[int] = Field(None, ge=1, le=12)
+    month: int | None = Field(None, ge=1, le=12)
 
 
 def _db_error(exc: Exception) -> HTTPException:

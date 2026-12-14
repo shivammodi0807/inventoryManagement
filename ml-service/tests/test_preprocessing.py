@@ -6,15 +6,21 @@ from models.demand_predictor import preprocess_data
 
 
 def test_fills_missing_dates_with_zero_demand():
-    df = pd.DataFrame({
-        "ds": ["2026-01-01", "2026-01-02", "2026-01-05"],
-        "y": [4, 6, 3],
-    })
+    df = pd.DataFrame(
+        {
+            "ds": ["2026-01-01", "2026-01-02", "2026-01-05"],
+            "y": [4, 6, 3],
+        }
+    )
 
     result = preprocess_data(df)
 
     assert list(result["ds"].dt.strftime("%Y-%m-%d")) == [
-        "2026-01-01", "2026-01-02", "2026-01-03", "2026-01-04", "2026-01-05",
+        "2026-01-01",
+        "2026-01-02",
+        "2026-01-03",
+        "2026-01-04",
+        "2026-01-05",
     ]
     assert list(result["y"]) == [4, 6, 0, 0, 3]
 

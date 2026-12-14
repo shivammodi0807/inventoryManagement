@@ -1,0 +1,7 @@
+# Lint and format settings for the ML service (run: ruff check . && ruff format --check .)
+line-length = 120
+target-version = "py312"
+
+[lint]
+# pycodestyle errors, pyflakes, import sorting, pyupgrade
+select = ["E", "F", "I", "UP"]

@@ -17,7 +17,6 @@ local setup works without duplicating credentials.
 import os
 from datetime import date
 from pathlib import Path
-from typing import Optional
 
 import mysql.connector
 import pandas as pd
@@ -62,7 +61,7 @@ def _query(sql: str, params: tuple) -> list:
         conn.close()
 
 
-def load_daily_demand(product_id: int, before: Optional[date] = None) -> pd.DataFrame:
+def load_daily_demand(product_id: int, before: date | None = None) -> pd.DataFrame:
     """
     Daily units sold for one product, in Prophet's format: columns ds (date), y (units).
 

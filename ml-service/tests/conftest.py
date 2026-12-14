@@ -36,8 +36,10 @@ def make_orders(count: int) -> pd.DataFrame:
     rng = np.random.default_rng(2)
     order_dates = pd.date_range(end=date.today(), periods=count, freq="7D")
     lead = rng.integers(5, 10, count)
-    return pd.DataFrame({
-        "order_date": order_dates,
-        "expected_delivery": order_dates + pd.Timedelta(days=7),
-        "actual_delivery": order_dates + pd.to_timedelta(lead, unit="D"),
-    })
+    return pd.DataFrame(
+        {
+            "order_date": order_dates,
+            "expected_delivery": order_dates + pd.Timedelta(days=7),
+            "actual_delivery": order_dates + pd.to_timedelta(lead, unit="D"),
+        }
+    )
