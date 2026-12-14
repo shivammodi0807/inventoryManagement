@@ -29,8 +29,18 @@ class RegisterController extends Controller
         $data['is_active'] = true;
 
         $user = User::create($data);
-        $user->sendEmailVerificationNotification();
 
-        return response()->json(new UserResource($user->load('role.permissions')), 201);
+        // The account already exists at this point, so a mail failure is logged
+        // instead of failing the signup. The user can request a new link later.
+        $emailSent = rescue(function () use ($user) {
+            $user->sendEmailVerificationNotification();
+
+            return true;
+        }, false);
+
+        return response()->json([
+            ...(new UserResource($user->load('role.permissions')))->resolve($request),
+            'verification_email_sent' => $emailSent,
+        ], 201);
     }
 }

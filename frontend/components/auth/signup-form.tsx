@@ -72,8 +72,10 @@ export function SignupForm({
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await registerRequest(values);
-      router.replace(`/verify-email?email=${encodeURIComponent(values.email)}`);
+      const user = await registerRequest(values);
+      const params = new URLSearchParams({ email: values.email });
+      if (!user.verification_email_sent) params.set("sent", "0");
+      router.replace(`/verify-email?${params}`);
     } catch (err) {
       if (isAxiosError<ApiError>(err)) {
         const status = err.response?.status;
