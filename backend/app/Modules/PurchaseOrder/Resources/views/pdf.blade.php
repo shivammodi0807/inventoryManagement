@@ -4,6 +4,10 @@
     <meta charset="utf-8">
     <title>Purchase Order {{ $order->order_number }}</title>
     <style>
+        /* The bottom margin keeps page content clear of the fixed footer. */
+        @page {
+            margin: 45px 45px 90px;
+        }
         body {
             font-family: 'Helvetica', 'Arial', sans-serif;
             font-size: 14px;
@@ -11,9 +15,15 @@
             line-height: 1.6;
         }
         .header {
-            margin-bottom: 30px;
+            margin-bottom: 10px;
             border-bottom: 2px solid #4f46e5;
-            padding-bottom: 20px;
+            padding-bottom: 5px;
+        }
+        /* The columns are floated, so without this the border is drawn through the text. */
+        .header::after {
+            content: "";
+            display: block;
+            clear: both;
         }
         .company-info {
             float: left;
@@ -25,7 +35,7 @@
             text-align: right;
         }
         .section {
-            margin-bottom: 30px;
+            margin-bottom: 10px;
             clear: both;
         }
         .supplier-info {
@@ -60,7 +70,7 @@
             font-weight: bold;
         }
         td {
-            padding: 12px;
+            padding: 8px 12px;
             border-bottom: 1px solid #eee;
         }
         .text-right {
@@ -71,7 +81,9 @@
             width: 300px;
         }
         .total-row {
-            padding: 8px 0;
+            /* Label and value are floated, so the row needs its own height. */
+            height: 22px;
+            padding: 4px 0;
         }
         .total-label {
             float: left;
@@ -90,7 +102,7 @@
         }
         .footer {
             position: fixed;
-            bottom: 0;
+            bottom: -45px;
             width: 100%;
             text-align: center;
             font-size: 12px;
@@ -153,7 +165,7 @@
         </div>
     </div>
 
-    <div class="section" style="clear: both; padding-top: 20px;">
+    <div class="section" style="clear: both; padding-top: 10px;">
         <table>
             <thead>
                 <tr>
@@ -195,7 +207,7 @@
     </div>
 
     @if($order->description)
-    <div class="section" style="clear: both; margin-top: 40px;">
+    <div class="section" style="clear: both; margin-top: 40px; page-break-inside: avoid;">
         <h2>Notes</h2>
         <p style="white-space: pre-wrap;">{{ $order->description }}</p>
     </div>
