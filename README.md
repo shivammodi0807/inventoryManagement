@@ -460,7 +460,7 @@ inventoryManagement/
 - **The lead-time model does not beat a simple average.** Its average error is 2.12 days against 2.07 days for each supplier's mean lead time, and it is better for only 2 of 4 suppliers. With only the order month and a winter flag as features, it mostly learns the supplier's average delay. Its standard deviation is still what the safety stock uses.
 - **The demo compose file uses development servers.** `docker compose up` runs `php artisan serve` (4 workers) and one uvicorn process. The production override uses PHP-FPM behind Nginx and 2 uvicorn workers; it was tested locally over plain HTTP, not on a real server behind HTTPS.
 - **Low-stock alerts repeat.** While a product stays at or below its reorder point, every stock change sends another low-stock notification. Overstock alerts fire only once.
-- **Mail goes to the log by default.** Password-reset and verification emails are written to the log until SMTP is configured.
+- **Mail goes to the log in the local demo.** Password-reset and verification emails are written to the log unless SMTP is configured. The production override requires an SMTP server.
 
 ## Deployment
 
@@ -472,6 +472,7 @@ inventoryManagement/
 | Settings | `APP_DEBUG=true`, fixed demo key and passwords | `APP_ENV=production`, `APP_DEBUG=false`, every secret from `.env` (compose refuses to start if one is missing) |
 | Dependencies | Includes test tools | No dev dependencies; Node runs as a non-root user |
 | Exposed ports | 3000, 8000, 8001, 8080, 3307 | 3000 (frontend), 8000 (Nginx), 8080 (WebSockets) |
+| Email | Written to the log | Sent through the SMTP server set in `.env` (`MAIL_HOST`, `MAIL_USERNAME`, ...) |
 | ML service | 1 uvicorn process | 2 uvicorn workers |
 | Demo data | Seeded on first start | Only if `SEED_DEMO_DATA=true` |
 

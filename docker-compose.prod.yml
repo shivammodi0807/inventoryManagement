@@ -28,6 +28,14 @@ x-laravel-prod-env: &laravel-prod-env
   REVERB_APP_ID: ${REVERB_APP_ID:?Set REVERB_APP_ID in .env}
   REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY in .env}
   REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Set REVERB_APP_SECRET in .env}
+  # New users must confirm their email address, so production needs a real mail server.
+  MAIL_MAILER: ${MAIL_MAILER:-smtp}
+  MAIL_HOST: ${MAIL_HOST:?Set MAIL_HOST in .env}
+  MAIL_PORT: ${MAIL_PORT:-587}
+  MAIL_USERNAME: ${MAIL_USERNAME:-}
+  MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+  MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:?Set MAIL_FROM_ADDRESS in .env}
+  MAIL_FROM_NAME: ${MAIL_FROM_NAME:-SupplySense}
 
 x-laravel-prod-build: &laravel-prod-build
   context: ./backend
