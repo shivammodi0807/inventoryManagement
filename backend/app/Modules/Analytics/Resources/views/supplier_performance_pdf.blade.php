@@ -52,7 +52,7 @@
             </div>
             <div class="summary-col">
                 <div class="label">Top Vendor</div>
-                <div class="value" style="font-size: 14px;">{{ $summary['top_vendor']->name ?? 'N/A' }}</div>
+                <div class="value" style="font-size: 14px;">{{ $summary['top_vendor']['name'] ?? 'N/A' }}</div>
             </div>
         </div>
 
@@ -69,11 +69,15 @@
             <tbody>
                 @foreach($suppliers as $supplier)
                 <tr>
-                    <td><strong>{{ $supplier->name }}</strong></td>
-                    <td class="text-right">{{ number_format($supplier->on_time_rate, 1) }}%</td>
-                    <td class="text-right">{{ number_format($supplier->avg_lead_time, 1) }} Days</td>
-                    <td class="text-right">${{ number_format($supplier->total_spend, 2) }}</td>
-                    <td class="text-right rating">{{ number_format($supplier->rating, 1) }} ★</td>
+                    <td><strong>{{ $supplier['name'] }}</strong></td>
+                    @if ($supplier['total_orders'] > 0)
+                    <td class="text-right">{{ number_format($supplier['on_time_rate'], 1) }}%</td>
+                    <td class="text-right">{{ number_format($supplier['avg_lead_time'], 1) }} Days</td>
+                    <td class="text-right">${{ number_format($supplier['total_spend'], 2) }}</td>
+                    <td class="text-right rating">{{ number_format($supplier['rating'], 1) }} / 5</td>
+                    @else
+                    <td class="text-right" colspan="4">No received orders yet</td>
+                    @endif
                 </tr>
                 @endforeach
             </tbody>

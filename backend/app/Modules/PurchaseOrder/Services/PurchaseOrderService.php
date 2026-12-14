@@ -151,13 +151,17 @@ class PurchaseOrderService
 
     /**
      * Receive stock against a PO. Updates qty_received on each line, advances PO status,
-     * and dispatches PurchaseOrderReceived (listened to by Inventory + Supplier modules).
+     * and dispatches PurchaseOrderReceived with the units actually accepted per line
+     * (listened to by the Inventory, Supplier, Notification and Analytics modules).
      *
      * @param  array<int, array{item_id:int, qty_received:int}>  $items
      */
     public function receiveStock(int $orderId, int $warehouseId, array $items): PurchaseOrder
     {
-        $order = DB::transaction(function () use ($orderId, $items) {
+        // One transaction for the PO lines, its status and the stock: the PurchaseOrderReceived
+        // listeners (stock receipt, supplier rating, notification) run synchronously inside it,
+        // so a failure anywhere leaves neither a received PO without stock nor stock without a PO.
+        return DB::transaction(function () use ($orderId, $warehouseId, $items) {
             /** @var PurchaseOrder $order */
             $order = PurchaseOrder::with('items')->lockForUpdate()->findOrFail($orderId);
 
@@ -165,16 +169,23 @@ class PurchaseOrderService
                 throw new DomainException('Purchase order cannot receive stock in its current status.');
             }
 
+            // Units actually accepted per line, capped at what is still outstanding.
+            $accepted = [];
             foreach ($items as $incoming) {
                 $line = $order->items()->where('id', $incoming['item_id'])->firstOrFail();
 
                 $max = (int) $line->qty_ordered - (int) $line->qty_received;
-                if ($max <= 0) {
+                $accepting = min((int) $incoming['qty_received'], $max);
+                if ($accepting <= 0) {
                     continue;
                 }
 
-                $accepting = min((int) $incoming['qty_received'], $max);
                 $line->update(['qty_received' => (int) $line->qty_received + $accepting]);
+                $accepted[] = [
+                    'product_id' => (int) $line->product_id,
+                    'quantity' => $accepting,
+                    'cost_price' => (float) $line->cost_price,
+                ];
             }
 
             $order->load('items');
@@ -189,31 +200,14 @@ class PurchaseOrderService
                 'received_at' => $allReceived ? ($order->received_at ?? now()) : $order->received_at,
             ]);
 
+            event(new PurchaseOrderReceived(
+                orderId: $order->id,
+                warehouseId: $warehouseId,
+                items: $accepted,
+            ));
+
             return $order->fresh(['supplier', 'items']);
         });
-
-        // Dispatch after commit so downstream listeners (stock adjust, rating) see persisted state.
-        $payload = collect($items)
-            ->map(function (array $i) use ($order) {
-                $line = $order->items->firstWhere('id', $i['item_id']);
-
-                return $line ? [
-                    'product_id' => (int) $line->product_id,
-                    'quantity' => (int) min($i['qty_received'], (int) $line->qty_ordered),
-                    'cost_price' => (float) $line->cost_price,
-                ] : null;
-            })
-            ->filter()
-            ->values()
-            ->all();
-
-        event(new PurchaseOrderReceived(
-            orderId: $order->id,
-            warehouseId: $warehouseId,
-            items: $payload,
-        ));
-
-        return $order;
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Models\Purchase\PurchaseOrderItem;
 use App\Models\Supplier\Supplier;
 use App\Modules\PurchaseOrder\Enums\PurchaseOrderStatus;
 use App\Modules\PurchaseOrder\Events\PurchaseOrderReceived;
+use App\Modules\PurchaseOrder\Services\PurchaseOrderService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 
@@ -178,4 +179,68 @@ test('unauthenticated users cannot receive stock', function () {
     $response->assertStatus(401);
     // Nudge for linter: reference StockLevel so the import is kept.
     expect(StockLevel::count())->toBe(0);
+});
+
+test('a second partial receive adds only the outstanding units to stock', function () {
+    $this->actingAs($this->staff);
+
+    $po = makeConfirmedPo($this->supplier->id, $this->product->id, 10);
+    $item = $po->items->first();
+
+    $receive = fn (int $qty) => $this->postJson("/api/purchase-orders/{$po->id}/receive", [
+        'warehouse_id' => $this->warehouse->id,
+        'items' => [['item_id' => $item->id, 'qty_received' => $qty]],
+    ])->assertStatus(200);
+
+    $receive(6);
+    $receive(10); // only 4 are still outstanding
+
+    expect($item->fresh()->qty_received)->toBe(10)
+        ->and(StockLevel::where('product_id', $this->product->id)->value('current_stock'))->toBe(10)
+        ->and($po->fresh()->status)->toBe(PurchaseOrderStatus::Received);
+});
+
+test('if applying the stock fails, the PO is not marked received', function () {
+    $this->actingAs($this->staff);
+
+    $po = makeConfirmedPo($this->supplier->id, $this->product->id, 5);
+    $item = $po->items->first();
+
+    Event::listen(PurchaseOrderReceived::class, function () {
+        throw new RuntimeException('stock update failed');
+    });
+
+    try {
+        app(PurchaseOrderService::class)
+            ->receiveStock($po->id, $this->warehouse->id, [['item_id' => $item->id, 'qty_received' => 5]]);
+    } catch (RuntimeException) {
+    }
+
+    expect($item->fresh()->qty_received)->toBe(0)
+        ->and($po->fresh()->status)->toBe(PurchaseOrderStatus::Confirmed)
+        ->and(StockLevel::where('product_id', $this->product->id)->value('current_stock'))->toBeNull();
+});
+
+test('supplier rating counts a delivery on the expected date as on time', function () {
+    $this->actingAs($this->staff);
+    $this->travelTo(now()->setTime(15, 0));
+
+    $po = makeConfirmedPo($this->supplier->id, $this->product->id, 3);
+    $po->update(['exp_delivery' => now()->toDateString()]);
+
+    $this->postJson("/api/purchase-orders/{$po->id}/receive", [
+        'warehouse_id' => $this->warehouse->id,
+        'items' => [['item_id' => $po->items->first()->id, 'qty_received' => 3]],
+    ])->assertStatus(200);
+
+    expect((float) $this->supplier->fresh()->rating)->toBe(5.0);
+});
+
+test('a purchase order can be downloaded as a PDF', function () {
+    $this->actingAs($this->manager);
+    $po = makeConfirmedPo($this->supplier->id, $this->product->id, 10);
+
+    $response = $this->get("/api/purchase-orders/{$po->id}/export")->assertOk();
+
+    expect(substr($response->getContent(), 0, 5))->toBe('%PDF-');
 });

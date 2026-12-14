@@ -20,7 +20,11 @@ class CustomerController extends Controller
 
         $customers = $this->service->getCustomers($filters, $perPage);
 
-        return response()->json($customers);
+        // Totals across all customers (not just this page) for the summary cards.
+        return response()->json(array_merge($customers->toArray(), [
+            'active_total' => Customer::where('is_active', true)->count(),
+            'inactive_total' => Customer::where('is_active', false)->count(),
+        ]));
     }
 
     public function store(Request $request): JsonResponse

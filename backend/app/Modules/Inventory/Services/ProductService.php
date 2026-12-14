@@ -3,14 +3,79 @@
 namespace App\Modules\Inventory\Services;
 
 use App\Models\Inventory\Product;
+use App\Modules\Analytics\Services\ReportService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class ProductService
 {
+    /** @var array<int, array{status: string, stock: int}>|null forecast status per product id */
+    private ?array $forecastStatuses = null;
+
+    /**
+     * Stock status per product, from the same forecast the dashboard, low-stock
+     * report and stock-out alerts use:
+     *  - critical: at or below the forecast reorder point (includes out of stock)
+     *  - low: near the reorder point, or expected to run out within 30 days
+     *  - overstock: more than 3x the forecast reorder point
+     *  - normal: everything else
+     *
+     * A product with neither an AI prediction nor a sale in the last 30 days has
+     * no forecast to judge by, so its manual reorder point is used instead.
+     *
+     * @return array<int, array{status: string, stock: int}>
+     */
+    public function forecastStatuses(): array
+    {
+        if ($this->forecastStatuses !== null) {
+            return $this->forecastStatuses;
+        }
+
+        $manualReorderPoints = Product::pluck('reorder_point', 'id');
+
+        $statuses = [];
+        foreach ((new ReportService)->getInventoryForecast() as $item) {
+            $reorderPoint = (int) $item['ai_reorder_point'];
+            $stock = (int) $item['current_stock'];
+            $hasForecast = $item['forecast_method'] === ReportService::METHOD_AI || $item['total_sold_30d'] > 0;
+
+            if (! $hasForecast) {
+                $statuses[(int) $item['id']] = [
+                    'stock' => $stock,
+                    'status' => Product::statusFromReorderPoint($stock, (int) ($manualReorderPoints[$item['id']] ?? 0)),
+                ];
+
+                continue;
+            }
+
+            $statuses[(int) $item['id']] = [
+                'stock' => $stock,
+                'status' => match ($item['status']) {
+                    'out_of_stock', 'critical' => 'critical',
+                    'warning', 'low' => 'low',
+                    default => ($reorderPoint > 0 && $stock > $reorderPoint * 3) ? 'overstock' : 'normal',
+                },
+            ];
+        }
+
+        return $this->forecastStatuses = $statuses;
+    }
+
+    /**
+     * Attach the forecast status to loaded products (see Product::$forecastStockStatus).
+     *
+     * @param  iterable<Product>  $products
+     */
+    private function applyForecastStatus(iterable $products): void
+    {
+        $statuses = $this->forecastStatuses();
+        foreach ($products as $product) {
+            $product->forecastStockStatus = $statuses[$product->id]['status'] ?? null;
+        }
+    }
+
     /**
      * Get all products with optional filtering and sorting.
      *
@@ -55,28 +120,21 @@ class ProductService
 
         if (isset($filters['stock_status'])) {
             $status = $filters['stock_status'];
-            if ($status === 'low') {
-                $query->lowStock();
-            } elseif ($status === 'critical') {
-                $query->whereHas('stockLevels', function ($q) {
-                    $q->havingRaw('SUM(current_stock) <= (products.reorder_point * 0.5)');
-                });
-            } elseif ($status === 'out') {
-                $query->whereHas('stockLevels', function ($q) {
-                    $q->havingRaw('SUM(current_stock) <= 0');
-                });
-            } elseif ($status === 'overstock') {
-                $query->whereHas('stockLevels', function ($q) {
-                    $q->havingRaw('SUM(current_stock) > (products.reorder_point * 3)');
-                });
-            }
+            $ids = array_keys(array_filter(
+                $this->forecastStatuses(),
+                fn (array $s) => $status === 'out' ? $s['stock'] <= 0 : $s['status'] === $status,
+            ));
+            $query->whereIn('id', $ids);
         }
 
         $validColumns = ['id', 'sku', 'name', 'unit_price', 'cost_price', 'created_at', 'updated_at'];
         $sortBy = in_array($sortBy, $validColumns) ? $sortBy : 'name';
         $sortOrder = strtolower($sortOrder) === 'desc' ? 'desc' : 'asc';
 
-        return $query->orderBy($sortBy, $sortOrder)->paginate($perPage);
+        $products = $query->orderBy($sortBy, $sortOrder)->paginate($perPage);
+        $this->applyForecastStatus($products->getCollection());
+
+        return $products;
     }
 
     /**
@@ -84,31 +142,16 @@ class ProductService
      */
     public function getProductStats(): array
     {
-        $query = DB::table('products as p')
-            ->leftJoin('stock_levels as s', 'p.id', '=', 's.product_id')
-            ->whereNull('p.deleted_at')
-            ->groupBy('p.id', 'p.reorder_point')
-            ->selectRaw('
-                p.id,
-                p.reorder_point,
-                COALESCE(SUM(s.current_stock), 0) as current_stock
-            ');
-
-        $stats = DB::table(DB::raw("({$query->toSql()}) as t"))
-            ->mergeBindings($query)
-            ->selectRaw('
-                COUNT(*) as total_products,
-                SUM(CASE WHEN t.current_stock <= (t.reorder_point * 0.5) THEN 1 ELSE 0 END) as critical,
-                SUM(CASE WHEN t.current_stock <= t.reorder_point AND t.current_stock > (t.reorder_point * 0.5) THEN 1 ELSE 0 END) as low,
-                SUM(CASE WHEN t.current_stock > t.reorder_point THEN 1 ELSE 0 END) as normal
-            ')
-            ->first();
+        $statuses = collect($this->forecastStatuses());
+        $count = fn (string $status) => $statuses->where('status', $status)->count();
 
         return [
-            'total' => (int) $stats->total_products,
-            'critical' => (int) $stats->critical,
-            'low' => (int) $stats->low,
-            'normal' => (int) $stats->normal,
+            'total' => Product::count(),
+            // At or below the forecast reorder point (includes out of stock).
+            'critical' => $count('critical'),
+            'low' => $count('low'),
+            'normal' => $count('normal') + $count('overstock'),
+            'out_of_stock' => $statuses->where('stock', '<=', 0)->count(),
         ];
     }
 
@@ -119,7 +162,12 @@ class ProductService
      */
     public function getProduct(int $id): ?Product
     {
-        return Product::with(['category', 'unit', 'creator', 'stockLevels.warehouse', 'suppliers'])->find($id);
+        $product = Product::with(['category', 'unit', 'creator', 'stockLevels.warehouse', 'suppliers'])->find($id);
+        if ($product) {
+            $this->applyForecastStatus([$product]);
+        }
+
+        return $product;
     }
 
     /**

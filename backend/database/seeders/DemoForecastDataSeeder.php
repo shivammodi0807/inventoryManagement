@@ -72,6 +72,9 @@ class DemoForecastDataSeeder extends Seeder
     ];
 
     /** [name, city, country, mean lead time (days), spread (days)] */
+    /** Days of stock movements written to the inventory audit log (inventory_logs). */
+    private const LOG_DAYS = 30;
+
     private const SUPPLIERS = [
         ['Northwind Components', 'Pune', 'India', 5, 1],
         ['Harbor Freight Partners', 'Chennai', 'India', 9, 3],
@@ -105,6 +108,7 @@ class DemoForecastDataSeeder extends Seeder
         $this->seedStock($products, $warehouseId, $now);
 
         $newProducts = $this->seedNewProducts($user->id, $unit->id, $supplierIds, $customerIds, $warehouseId, $today, $now);
+        $this->seedInventoryLogs($user->id, $today);
 
         $this->command?->info(sprintf(
             'Demo forecast data: %d products with %d days of sales, %d launched %d days ago, %d suppliers.',
@@ -433,6 +437,63 @@ class DemoForecastDataSeeder extends Seeder
                     'updated_at' => $now,
                 ]
             );
+        }
+    }
+
+    /**
+     * Audit-log rows for the last LOG_DAYS days of sales and purchase-order receipts, as
+     * StockService writes them in normal use. Built from the orders already seeded and
+     * walked backwards from today's stock, so quantity_after of the newest row equals
+     * current stock. Uses no random numbers, so the rest of the demo data is unchanged.
+     */
+    private function seedInventoryLogs(int $userId, CarbonImmutable $today): void
+    {
+        $since = $today->subDays(self::LOG_DAYS);
+
+        $sales = DB::table('sales_order_items')
+            ->join('sales_orders', 'sales_orders.id', '=', 'sales_order_items.sales_order_id')
+            ->where('sales_orders.status', '!=', 'cancelled')
+            ->where('sales_orders.created_at', '>=', $since)
+            ->get(['sales_order_items.product_id', 'sales_order_items.quantity', 'sales_orders.order_number', 'sales_orders.created_at'])
+            ->map(fn ($r) => ['product_id' => $r->product_id, 'type' => 'sale', 'change' => -(int) $r->quantity,
+                'notes' => "Sales order {$r->order_number}", 'at' => $r->created_at]);
+
+        $receipts = DB::table('purchase_order_items')
+            ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
+            ->where('purchase_orders.status', 'received')
+            ->where('purchase_orders.received_at', '>=', $since)
+            ->get(['purchase_order_items.product_id', 'purchase_order_items.qty_received', 'purchase_orders.order_number', 'purchase_orders.received_at'])
+            ->map(fn ($r) => ['product_id' => $r->product_id, 'type' => 'receipt', 'change' => (int) $r->qty_received,
+                'notes' => "Received purchase order {$r->order_number}", 'at' => $r->received_at]);
+
+        $stock = DB::table('stock_levels')->groupBy('product_id')
+            ->selectRaw('product_id, SUM(current_stock) as qty')->pluck('qty', 'product_id');
+
+        $rows = [];
+        foreach ($sales->concat($receipts)->sortByDesc('at')->groupBy('product_id') as $productId => $events) {
+            $after = (int) ($stock[$productId] ?? 0);
+            foreach ($events as $e) {
+                $before = $after - $e['change'];
+                if ($before < 0) {
+                    break; // seeded stock and history disagree further back; stop here
+                }
+                $rows[] = [
+                    'product_id' => $productId,
+                    'type' => $e['type'],
+                    'quantity_change' => $e['change'],
+                    'quantity_before' => $before,
+                    'quantity_after' => $after,
+                    'notes' => $e['notes'],
+                    'user_id' => $userId,
+                    'created_at' => $e['at'],
+                    'updated_at' => $e['at'],
+                ];
+                $after = $before;
+            }
+        }
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('inventory_logs')->insert($chunk);
         }
     }
 

@@ -10,7 +10,7 @@ use App\Modules\PurchaseOrder\Events\PurchaseOrderReceived;
  * Recompute a supplier's delivery rating after a PO is received.
  *
  * Rating = (on-time fully-received orders / fully-received orders) * 5, rounded to 1 decimal.
- * "On-time" = updated_at (last touch on received order) <= exp_delivery.
+ * "On-time" = delivered (received_at) on or before the expected delivery date (exp_delivery).
  */
 class UpdateSupplierRating
 {
@@ -37,7 +37,8 @@ class UpdateSupplierRating
 
         $onTime = $supplier->purchaseOrders()
             ->where('status', PurchaseOrderStatus::Received->value)
-            ->whereColumn('updated_at', '<=', 'exp_delivery')
+            ->whereNotNull('received_at')
+            ->whereRaw('DATE(received_at) <= exp_delivery')
             ->count();
 
         $supplier->update([

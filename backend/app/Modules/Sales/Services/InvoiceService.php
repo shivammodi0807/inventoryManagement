@@ -5,9 +5,11 @@ namespace App\Modules\Sales\Services;
 use App\Models\Sales\Invoice;
 use App\Models\Sales\SalesOrder;
 use App\Modules\Sales\Enums\InvoiceStatus;
+use App\Modules\Sales\Enums\SalesOrderStatus;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class InvoiceService
 {
@@ -74,6 +76,13 @@ class InvoiceService
                 return $order->invoice;
             }
 
+            // Only orders that have been confirmed (stock deducted) can be invoiced.
+            if (in_array($order->status, [SalesOrderStatus::Pending, SalesOrderStatus::Cancelled], true)) {
+                throw ValidationException::withMessages([
+                    'order' => "A {$order->status->value} order cannot be invoiced. Confirm it first.",
+                ]);
+            }
+
             $invoice = Invoice::create([
                 'invoice_number' => $this->generateInvoiceNumber(),
                 'sales_order_id' => $order->id,
@@ -97,7 +106,20 @@ class InvoiceService
             /** @var Invoice $invoice */
             $invoice = Invoice::lockForUpdate()->findOrFail($invoiceId);
 
-            $paymentAmount = (float) $data['amount'];
+            $paymentAmount = round((float) $data['amount'], 2);
+            $balanceDue = round((float) $invoice->total_amount - (float) $invoice->amount_paid, 2);
+
+            if (in_array($invoice->status, [InvoiceStatus::Paid, InvoiceStatus::Cancelled], true)) {
+                throw ValidationException::withMessages([
+                    'amount' => "This invoice is {$invoice->status->label()} and cannot take more payments.",
+                ]);
+            }
+
+            if ($paymentAmount > $balanceDue) {
+                throw ValidationException::withMessages([
+                    'amount' => 'The payment is more than the balance due ('.number_format($balanceDue, 2).').',
+                ]);
+            }
 
             $invoice->payments()->create([
                 'payment_method' => $data['payment_method'],

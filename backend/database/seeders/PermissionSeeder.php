@@ -25,6 +25,7 @@ class PermissionSeeder extends Seeder
             'warehouse',
             'notification',
             'report',
+            'sales', // customers, sales orders, invoices and payments
         ];
         $actions = ['view', 'create', 'edit', 'delete'];
 

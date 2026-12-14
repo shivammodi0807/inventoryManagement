@@ -22,7 +22,7 @@ class CheckForecastedStockouts extends Command
      *
      * @var string
      */
-    protected $description = 'Scan for items predicted to run out soon and notify the team.';
+    protected $description = 'Notify Admins and Managers about products at or below their forecast reorder point.';
 
     /**
      * Execute the console command.
@@ -34,9 +34,10 @@ class CheckForecastedStockouts extends Command
         $reportService = new ReportService;
         $forecast = $reportService->getInventoryForecast();
 
-        // Filter items that are expected to run out within 7 days
+        // Products at or below their computed reorder point (lead-time demand + safety stock),
+        // including those already out of stock: these need a purchase order now.
         $criticalItems = array_filter($forecast, function ($item) {
-            return $item['status'] === 'critical';
+            return in_array($item['status'], ['out_of_stock', 'critical'], true);
         });
 
         if (empty($criticalItems)) {
@@ -64,7 +65,8 @@ class CheckForecastedStockouts extends Command
                 productId: $item['id'],
                 productName: $item['name'],
                 daysRemaining: $item['days_remaining'],
-                estimatedDate: $item['estimated_stock_out']
+                estimatedDate: $item['estimated_stock_out'],
+                outOfStock: $item['status'] === 'out_of_stock',
             ));
         }
 

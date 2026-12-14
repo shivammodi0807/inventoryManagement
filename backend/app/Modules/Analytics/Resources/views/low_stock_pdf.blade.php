@@ -32,7 +32,7 @@
                 </td>
                 <td class="meta">
                     <strong>Qollab Inventory Management</strong><br>
-                    Generated: {{ $data['generated_at'] }}<br>
+                    Generated: {{ $generatedAt }}<br>
                     Reference: #STK-{{ date('Ymd-Hi') }}
                 </td>
             </tr>
@@ -40,16 +40,16 @@
 
         <div class="summary-grid">
             <div class="summary-col">
-                <div class="label">Critical Items</div>
-                <div class="value critical">{{ $data['summary']['total_critical'] }}</div>
+                <div class="label">At Reorder Point</div>
+                <div class="value critical">{{ $atReorderPoint }}</div>
             </div>
             <div class="summary-col">
-                <div class="label">Low Stock Items</div>
-                <div class="value warning">{{ $data['summary']['total_low'] }}</div>
+                <div class="label">Products At Risk</div>
+                <div class="value warning">{{ count($items) }}</div>
             </div>
             <div class="summary-col">
-                <div class="label">Total Monitored</div>
-                <div class="value">{{ $data['summary']['total_products'] }}</div>
+                <div class="label">Suggested Reorder (units)</div>
+                <div class="value">{{ number_format($suggestedUnits) }}</div>
             </div>
         </div>
 
@@ -57,33 +57,36 @@
             <thead>
                 <tr>
                     <th>Product / SKU</th>
-                    <th>Category</th>
+                    <th>Preferred Supplier</th>
                     <th class="text-right">Stock</th>
-                    <th class="text-right">Reorder</th>
+                    <th class="text-right">Reorder Point</th>
+                    <th class="text-right">Suggested Qty</th>
                     <th class="text-right">Status</th>
                 </tr>
             </thead>
             <tbody>
-                @foreach($data['items'] as $item)
+                @forelse($items as $item)
                 <tr>
                     <td>
-                        <strong>{{ $item->name }}</strong><br>
-                        <small style="color: #6b7280;">{{ $item->sku }}</small>
+                        <strong>{{ $item['name'] }}</strong><br>
+                        <small style="color: #6b7280;">{{ $item['sku'] }}</small>
                     </td>
-                    <td>{{ $item->category_name ?: 'N/A' }}</td>
-                    <td class="text-right">{{ number_format($item->total_stock) }}</td>
-                    <td class="text-right">{{ number_format($item->reorder_point) }}</td>
+                    <td>{{ $item['preferred_supplier'] }}</td>
+                    <td class="text-right">{{ number_format($item['total_stock']) }}</td>
+                    <td class="text-right">{{ number_format($item['reorder_point']) }}</td>
+                    <td class="text-right">{{ number_format($item['reorder_quantity']) }}</td>
                     <td class="text-right">
-                        @if($item->total_stock == 0)
-                            <span class="critical">Out of Stock</span>
-                        @elseif($item->total_stock <= ($item->reorder_point / 2))
-                            <span class="critical">Critical</span>
-                        @else
-                            <span class="warning">Low</span>
-                        @endif
+                        @switch($item['status'])
+                            @case('out_of_stock') <span class="critical">Out of stock</span> @break
+                            @case('critical') <span class="critical">At reorder point</span> @break
+                            @case('warning') <span class="warning">Near reorder point</span> @break
+                            @default <span class="warning">Runs out within 30 days</span>
+                        @endswitch
                     </td>
                 </tr>
-                @endforeach
+                @empty
+                <tr><td colspan="6">No products are near their reorder point.</td></tr>
+                @endforelse
             </tbody>
         </table>
 

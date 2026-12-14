@@ -3,6 +3,8 @@
 namespace App\Modules\Sales\Services;
 
 use App\Models\Sales\SalesOrder;
+use App\Modules\Inventory\Services\StockService;
+use App\Modules\Sales\Enums\InvoiceStatus;
 use App\Modules\Sales\Enums\SalesOrderStatus;
 use App\Modules\Sales\Events\SalesOrderConfirmed;
 use DomainException;
@@ -13,6 +15,8 @@ use Illuminate\Support\Str;
 
 class SalesOrderService
 {
+    public function __construct(private StockService $stockService) {}
+
     /**
      * Get paginated sales orders.
      */
@@ -83,6 +87,26 @@ class SalesOrderService
     }
 
     /**
+     * Number of orders in each status, for the summary cards on the orders page.
+     *
+     * @return array<string, int>
+     */
+    public function getStatusCounts(): array
+    {
+        $counts = SalesOrder::query()
+            ->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $result = ['total' => (int) $counts->sum()];
+        foreach (SalesOrderStatus::cases() as $status) {
+            $result[$status->value] = (int) ($counts[$status->value] ?? 0);
+        }
+
+        return $result;
+    }
+
+    /**
      * Confirm a sales order and trigger stock deduction.
      */
     public function confirmSalesOrder(int $id): SalesOrder
@@ -148,14 +172,31 @@ class SalesOrderService
     public function cancelSalesOrder(int $id): SalesOrder
     {
         return DB::transaction(function () use ($id) {
-            $order = SalesOrder::findOrFail($id);
+            $order = SalesOrder::with(['items', 'invoice'])->lockForUpdate()->findOrFail($id);
 
             if (! $order->status->canCancel()) {
                 throw new DomainException("Order cannot be cancelled. Current status: {$order->status->value}");
             }
 
-            // Logic to restore stock if already confirmed could be added here
-            // via a SalesOrderCancelled event.
+            $invoice = $order->invoice;
+            if ($invoice && (float) $invoice->amount_paid > 0) {
+                throw new DomainException('Order cannot be cancelled: its invoice already has payments recorded.');
+            }
+
+            // Confirming deducted the stock, so cancelling a confirmed order puts it back.
+            if ($order->status === SalesOrderStatus::Confirmed) {
+                foreach ($order->items as $item) {
+                    $this->stockService->adjustStock(
+                        productId: $item->product_id,
+                        warehouseId: $item->warehouse_id,
+                        quantity: (int) $item->quantity,
+                        type: 'return',
+                        notes: "Sales Order #{$order->id} cancelled",
+                    );
+                }
+            }
+
+            $invoice?->update(['status' => InvoiceStatus::Cancelled->value, 'amount_due' => 0]);
 
             $order->update(['status' => SalesOrderStatus::Cancelled->value]);
 

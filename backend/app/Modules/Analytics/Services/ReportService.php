@@ -208,11 +208,14 @@ class ReportService
         $lookbackDays = 30;
         $startDate = now()->subDays($lookbackDays)->toDateString();
 
-        // 1. Calculate Daily Sales Velocity per product (Historical 30d)
+        // 1. Average daily sales per product over the 30 complete days before today
+        //    (the same window as σd below; today's partial sales would pull the average down)
         $velocity = DB::table('sales_order_items')
             ->join('sales_orders', 'sales_order_items.sales_order_id', '=', 'sales_orders.id')
             ->where('sales_orders.status', '!=', 'cancelled')
+            ->whereNull('sales_orders.deleted_at')
             ->where('sales_orders.order_date', '>=', $startDate)
+            ->where('sales_orders.order_date', '<', now()->toDateString())
             ->select(
                 'sales_order_items.product_id',
                 DB::raw("SUM(sales_order_items.quantity) / {$lookbackDays} as daily_velocity"),
@@ -388,17 +391,19 @@ class ReportService
             $receivedOrders = $supplier->purchaseOrders;
             $totalOrders = $receivedOrders->count();
 
+            // No received orders yet: there is nothing to measure, so report no
+            // figures instead of a perfect score.
             if ($totalOrders === 0) {
                 return [
                     'id' => $supplier->id,
                     'name' => $supplier->name,
-                    'on_time_rate' => 100,
-                    'fulfillment_rate' => 100,
-                    'avg_lead_time' => 0,
+                    'on_time_rate' => null,
+                    'fulfillment_rate' => null,
+                    'avg_lead_time' => null,
                     'total_orders' => 0,
                     'total_spend' => 0,
-                    'rating' => (float) $supplier->rating ?: 5.0,
-                    'status' => 'excellent',
+                    'rating' => null,
+                    'status' => 'no_data',
                 ];
             }
 
@@ -407,7 +412,8 @@ class ReportService
                     return true;
                 }
 
-                return $order->updated_at->lte($order->exp_delivery);
+                // Delivered on or before the expected date (received_at is set when fully received)
+                return $order->received_at && $order->received_at->copy()->startOfDay()->lte($order->exp_delivery);
             })->count();
 
             $totalOrdered = 0;
@@ -418,7 +424,9 @@ class ReportService
             foreach ($receivedOrders as $order) {
                 $totalOrdered += $order->items->sum('qty_ordered');
                 $totalReceived += $order->items->sum('qty_received');
-                $totalLeadTime += $order->created_at->diffInDays($order->updated_at);
+                // Lead time: from the order date to the actual delivery
+                $orderedOn = $order->order_date ?? $order->created_at;
+                $totalLeadTime += $order->received_at ? $orderedOn->copy()->startOfDay()->diffInDays($order->received_at->copy()->startOfDay()) : 0;
                 $totalSpend += (float) $order->total_amount;
             }
 
@@ -434,19 +442,23 @@ class ReportService
                 'avg_lead_time' => round($avgLeadTime, 1),
                 'total_orders' => $totalOrders,
                 'total_spend' => round($totalSpend, 2),
-                'rating' => round(($onTimeRate + $fulfillmentRate) / 20, 1), // 0-10 scale
+                // Average of the two rates, on a 0-5 scale.
+                'rating' => round(($onTimeRate + $fulfillmentRate) / 40, 1),
                 'status' => $this->getSupplierPerformanceStatus($onTimeRate, $fulfillmentRate),
             ];
         });
 
-        $topPerformers = $suppliersData->sortByDesc('rating')->take(5)->values();
+        // Averages and rankings only use suppliers that have received orders.
+        $measured = $suppliersData->where('total_orders', '>', 0);
+        $topPerformers = $measured->sortByDesc('rating')->take(5)->values();
 
         return [
             'suppliers' => $suppliersData->values()->toArray(),
             'top_performers' => $topPerformers->toArray(),
             'summary' => [
-                'avg_reliability' => $suppliersData->avg('on_time_rate') ?? 0,
-                'avg_lead_time' => $suppliersData->avg('avg_lead_time') ?? 0,
+                'avg_reliability' => round($measured->avg('on_time_rate') ?? 0, 1),
+                'fulfillment_rate' => round($measured->avg('fulfillment_rate') ?? 0, 1),
+                'avg_lead_time' => round($measured->avg('avg_lead_time') ?? 0, 1),
                 'total_vendors' => $suppliersData->count(),
                 'top_vendor' => $topPerformers->first(),
             ],

@@ -7,21 +7,26 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('sales')->middleware('auth:sanctum')->group(function () {
     // Customers
-    Route::apiResource('customers', CustomerController::class);
+    Route::get('customers', [CustomerController::class, 'index'])->middleware('permission:view,sales');
+    Route::post('customers', [CustomerController::class, 'store'])->middleware('permission:create,sales');
+    Route::get('customers/{id}', [CustomerController::class, 'show'])->middleware('permission:view,sales');
+    Route::match(['put', 'patch'], 'customers/{id}', [CustomerController::class, 'update'])->middleware('permission:edit,sales');
+    Route::delete('customers/{id}', [CustomerController::class, 'destroy'])->middleware('permission:delete,sales');
 
     // Sales Orders
-    Route::get('orders', [SalesOrderController::class, 'index']);
-    Route::post('orders', [SalesOrderController::class, 'store']);
-    Route::get('orders/{id}', [SalesOrderController::class, 'show']);
-    Route::post('orders/{id}/confirm', [SalesOrderController::class, 'confirm']);
-    Route::post('orders/{id}/cancel', [SalesOrderController::class, 'cancel']);
-    Route::post('orders/{id}/ship', [SalesOrderController::class, 'ship']);
-    Route::post('orders/{id}/deliver', [SalesOrderController::class, 'deliver']);
+    Route::get('orders', [SalesOrderController::class, 'index'])->middleware('permission:view,sales');
+    Route::post('orders', [SalesOrderController::class, 'store'])->middleware('permission:create,sales');
+    Route::get('orders/stats', [SalesOrderController::class, 'stats'])->middleware('permission:view,sales');
+    Route::get('orders/{id}', [SalesOrderController::class, 'show'])->middleware('permission:view,sales');
+    Route::post('orders/{id}/confirm', [SalesOrderController::class, 'confirm'])->middleware('permission:edit,sales');
+    Route::post('orders/{id}/cancel', [SalesOrderController::class, 'cancel'])->middleware('permission:edit,sales');
+    Route::post('orders/{id}/ship', [SalesOrderController::class, 'ship'])->middleware('permission:edit,sales');
+    Route::post('orders/{id}/deliver', [SalesOrderController::class, 'deliver'])->middleware('permission:edit,sales');
 
     // Invoices
-    Route::get('invoices/stats', [InvoiceController::class, 'stats']);
-    Route::get('invoices', [InvoiceController::class, 'index']);
-    Route::post('orders/{orderId}/invoice', [InvoiceController::class, 'generate']);
-    Route::get('invoices/{id}/export', [InvoiceController::class, 'export']);
-    Route::post('invoices/{id}/payments', [InvoiceController::class, 'recordPayment']);
+    Route::get('invoices/stats', [InvoiceController::class, 'stats'])->middleware('permission:view,sales');
+    Route::get('invoices', [InvoiceController::class, 'index'])->middleware('permission:view,sales');
+    Route::post('orders/{orderId}/invoice', [InvoiceController::class, 'generate'])->middleware('permission:edit,sales');
+    Route::get('invoices/{id}/export', [InvoiceController::class, 'export'])->middleware('permission:view,sales');
+    Route::post('invoices/{id}/payments', [InvoiceController::class, 'recordPayment'])->middleware('permission:edit,sales');
 });

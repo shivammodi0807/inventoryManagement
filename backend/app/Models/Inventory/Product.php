@@ -125,13 +125,30 @@ class Product extends Model
     }
 
     /**
-     * Accessor: derived stock status label.
+     * Stock status from the demand forecast, set by ProductService when it loads
+     * products. When set, it takes precedence over the manual reorder point so
+     * the product list agrees with the dashboard, reports and alerts.
+     */
+    public ?string $forecastStockStatus = null;
+
+    /**
+     * Accessor: derived stock status label (critical | low | normal | overstock).
      */
     public function getStockStatusAttribute(): string
     {
-        $available = $this->total_stock;
-        $reorder = (int) $this->reorder_point;
+        if ($this->forecastStockStatus !== null) {
+            return $this->forecastStockStatus;
+        }
 
+        // Fallback: the manually set reorder point.
+        return self::statusFromReorderPoint($this->total_stock, (int) $this->reorder_point);
+    }
+
+    /**
+     * Stock status judged by a manually set reorder point.
+     */
+    public static function statusFromReorderPoint(int $available, int $reorder): string
+    {
         return match (true) {
             $available <= $reorder * 0.5 => 'critical',
             $available <= $reorder => 'low',

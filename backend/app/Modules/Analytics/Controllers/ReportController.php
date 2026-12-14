@@ -91,8 +91,13 @@ class ReportController extends Controller
      */
     public function exportLowStock()
     {
-        $data = $this->service->getLowStockData();
-        $pdf = Pdf::loadView('analytics::low_stock_pdf', ['data' => $data]);
+        $items = $this->service->getLowStockData();
+        $pdf = Pdf::loadView('analytics::low_stock_pdf', [
+            'items' => $items,
+            'generatedAt' => now()->format('Y-m-d H:i'),
+            'atReorderPoint' => count(array_filter($items, fn ($i) => in_array($i['status'], ['out_of_stock', 'critical'], true))),
+            'suggestedUnits' => array_sum(array_column($items, 'reorder_quantity')),
+        ]);
 
         return $pdf->download('low-stock-report-'.now()->format('Y-m-d').'.pdf');
     }

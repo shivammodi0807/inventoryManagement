@@ -10,25 +10,34 @@ use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
+    /** Forecast statuses that mean stock is at or below the computed reorder point. */
+    private const REORDER_STATUSES = ['out_of_stock', 'critical'];
+
+    /** "Stock-out soon" means the forecast expects the product to run out within this many days. */
+    private const STOCK_OUT_SOON_DAYS = 7;
+
     public function getDashboardStats(): array
     {
+        // One forecast feeds every stock alert, so the dashboard agrees with the forecast report.
+        $forecast = (new ReportService)->getInventoryForecast();
+
         return [
             'kpis' => [
                 'total_skus' => $this->getTotalSkus(),
                 'total_stock_value' => $this->getTotalStockValue(),
-                'low_stock_count' => $this->getLowStockCount(),
+                'low_stock_count' => count($this->reorderItems($forecast)),
                 'open_po_count' => $this->getOpenPOCount(),
                 'monthly_sales' => $this->getMonthlySales(),
                 'pending_sales_count' => $this->getPendingSalesCount(),
                 'total_logs_count' => $this->getLogsCount(),
-                'stock_out_soon' => $this->getStockOutSoonCount(),
+                'stock_out_soon' => $this->getStockOutSoonCount($forecast),
             ],
             'charts' => [
                 'stock_movements' => $this->getStockMovements(),
                 'category_value' => $this->getCategoryValue(),
             ],
             'widgets' => [
-                'low_stock_items' => $this->getLowStockItems(),
+                'low_stock_items' => $this->getLowStockItems($forecast),
                 'recent_activity' => $this->getRecentActivity(),
             ],
         ];
@@ -39,13 +48,18 @@ class DashboardService
         return DB::table('inventory_logs')->count();
     }
 
-    private function getStockOutSoonCount(): int
+    private function getStockOutSoonCount(array $forecast): int
     {
-        $reportService = new ReportService;
-        $forecast = $reportService->getInventoryForecast();
-
         return count(array_filter($forecast, function ($p) {
-            return $p['status'] === 'critical';
+            return $p['current_stock'] > 0 && $p['days_remaining'] <= self::STOCK_OUT_SOON_DAYS;
+        }));
+    }
+
+    /** Products at or below their computed reorder point, most urgent first. */
+    private function reorderItems(array $forecast): array
+    {
+        return array_values(array_filter($forecast, function ($p) {
+            return in_array($p['status'], self::REORDER_STATUSES, true);
         }));
     }
 
@@ -80,20 +94,6 @@ class DashboardService
             ->join('products', 'stock_levels.product_id', '=', 'products.id')
             ->selectRaw('SUM(products.cost_price * stock_levels.current_stock) as total_value')
             ->value('total_value') ?? 0;
-    }
-
-    private function getLowStockCount(): int
-    {
-        // Products where total_stock <= reorder_point
-        return DB::table('products')
-            ->leftJoin('stock_levels', 'products.id', '=', 'stock_levels.product_id')
-            ->where('products.is_active', true)
-            ->whereNull('products.deleted_at')
-            ->select('products.id')
-            ->groupBy('products.id', 'products.reorder_point')
-            ->havingRaw('COALESCE(SUM(stock_levels.current_stock), 0) <= products.reorder_point')
-            ->get()
-            ->count();
     }
 
     private function getOpenPOCount(): int
@@ -160,35 +160,32 @@ class DashboardService
         $categories = DB::table('stock_levels')
             ->join('products', 'stock_levels.product_id', '=', 'products.id')
             ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
-            ->selectRaw('COALESCE(categories.name, "Uncategorized") as name, SUM(products.cost_price * stock_levels.current_stock) as value')
-            ->groupBy('name')
+            ->selectRaw("COALESCE(categories.name, 'Uncategorized') as category_name, SUM(products.cost_price * stock_levels.current_stock) as value")
+            ->groupBy('category_name')
             ->orderByDesc('value')
             ->limit(5)
             ->get();
 
         return $categories->map(function ($item) {
             return [
-                'name' => $item->name,
+                'name' => $item->category_name,
                 'value' => (float) $item->value,
             ];
         })->toArray();
     }
 
-    private function getLowStockItems(): array
+    private function getLowStockItems(array $forecast): array
     {
-        $items = DB::table('products')
-            ->leftJoin('stock_levels', 'products.id', '=', 'stock_levels.product_id')
-            ->leftJoin('categories', 'products.category_id', '=', 'categories.id')
-            ->select('products.id', 'products.name', 'products.sku', 'products.reorder_point', 'categories.name as category_name')
-            ->selectRaw('COALESCE(SUM(stock_levels.current_stock), 0) as total_stock')
-            ->where('products.is_active', true)
-            ->whereNull('products.deleted_at')
-            ->groupBy('products.id', 'products.name', 'products.sku', 'products.reorder_point', 'categories.name')
-            ->havingRaw('total_stock <= products.reorder_point')
-            ->orderBy('total_stock')
-            ->limit(10)
-            ->get();
+        $items = array_slice($this->reorderItems($forecast), 0, 10);
 
-        return $items->toArray();
+        return array_map(function ($p) {
+            return [
+                'id' => $p['id'],
+                'name' => $p['name'],
+                'sku' => $p['sku'],
+                'reorder_point' => $p['ai_reorder_point'],
+                'total_stock' => $p['current_stock'],
+            ];
+        }, $items);
     }
 }

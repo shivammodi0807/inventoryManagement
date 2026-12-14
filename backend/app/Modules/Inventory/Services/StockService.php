@@ -57,7 +57,7 @@ class StockService
                 );
             }
 
-            // 3. Update stock (both total_stock and current_stock move by quantity; for removals, total_stock remains unchanged).
+            // 3. Update stock: total_stock and current_stock both move by quantity (negative for removals).
             $stock->total_stock = (int) $stock->total_stock + $quantity;
             $stock->current_stock = $quantityBefore + $quantity;
             $stock->save();
@@ -73,7 +73,8 @@ class StockService
                 'user_id' => Auth::id(),
             ]);
 
-            // firing event after transaction commit to ensure listeners see the updated stock state
+            // Fired inside the transaction: the synchronous listeners (stock-level alerts, cache
+            // invalidation) see the new stock, and roll back with it if anything fails.
             event(new StockChanged(
                 productId: $productId,
                 warehouseId: $warehouseId,

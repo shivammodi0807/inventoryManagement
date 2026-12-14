@@ -44,6 +44,11 @@ class SalesOrderController extends Controller
         return response()->json($order, Response::HTTP_CREATED);
     }
 
+    public function stats(): JsonResponse
+    {
+        return response()->json($this->service->getStatusCounts());
+    }
+
     public function show(int $id): JsonResponse
     {
         $order = $this->service->getSalesOrder($id);
