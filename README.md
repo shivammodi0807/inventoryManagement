@@ -2,40 +2,45 @@
 
 [![CI](https://github.com/shivammodi0807/inventoryManagement/actions/workflows/ci.yml/badge.svg)](https://github.com/shivammodi0807/inventoryManagement/actions/workflows/ci.yml)
 ![Laravel](https://img.shields.io/badge/Laravel-12.x-FF2D20?logo=laravel&logoColor=white)
-![Next.js](https://img.shields.io/badge/Next.js-16.2-000000?logo=nextdotjs&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.167-009688?logo=fastapi&logoColor=white)
 ![Prophet](https://img.shields.io/badge/Prophet-1.6-0668E1)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 
-Qollab is an inventory management system built as an MCA capstone project. A Laravel 12 REST API and
-a Next.js 16 dashboard cover products, multi-warehouse stock, purchase orders, sales orders, invoices
-and payments, with role-based permissions and real-time notifications over WebSockets (Laravel Reverb).
-A separate Python FastAPI service forecasts each product's daily demand with Prophet and each
-supplier's delivery time with a Random Forest; Laravel turns these into safety stock, reorder points and
-expected stock-out dates, and falls back to the 30-day sales average for any product without a current
-model. On the seeded demo data, over 4 rolling two-week test windows, the forecast's average error is
-25.9% lower than that sales average and 27.1% lower than repeating last week's sales
-([evaluation](ml-service/EVALUATION.md)).
+Qollab is an inventory management system for small businesses that buy stock from suppliers and sell
+it to customers. It keeps track of stock across warehouses, runs purchasing and sales from order to
+invoice, and forecasts each product's demand so the team knows what to reorder and when. It was built
+as an MCA capstone project.
 
-## Screenshots & demo
+- **Inventory:** products, categories and stock in several warehouses, with an audit log of every stock movement
+- **Purchasing:** purchase orders from draft to delivery; receiving stock updates inventory; PDF export
+- **Sales:** customers, sales orders, invoices, payments and invoice PDFs
+- **Forecasting:** daily demand per product (Prophet) and delivery time per supplier (Random Forest), turned into safety stock, reorder points and stock-out dates
+- **Alerts and reports:** real-time stock alerts over WebSockets, a KPI dashboard and reports
+- **Access control:** roles with permissions per resource and action
+
+It is built with a Laravel 12 REST API, a Next.js 16 + TypeScript dashboard and a Python FastAPI
+forecasting service, and runs with one `docker compose up`. On the seeded demo data, over 4 rolling
+two-week test windows, the forecast's average error is 24.6% lower than the 30-day sales average and
+22.8% lower than repeating last week's sales ([evaluation](ml-service/EVALUATION.md)).
+
+## Screenshots
 
 Real pages of the seeded demo, captured automatically (see [Regenerating the screenshots](#regenerating-the-screenshots)).
 
 | Dashboard | Inventory forecast |
 | --- | --- |
 | [![Dashboard](assets/screenshots/dashboard.png)](assets/screenshots/dashboard.png) | [![Inventory forecast](assets/screenshots/forecast.png)](assets/screenshots/forecast.png) |
-| KPI cards, stock movements and stock value by category. | Each product's 30-day demand, safety stock and days of stock left, labelled "AI model" or "Sales average". |
-| **Stock-out alerts** | **Purchase order** |
-| [![Notification panel](assets/screenshots/notification.png)](assets/screenshots/notification.png) | [![Purchase order detail](assets/screenshots/purchase-order.png)](assets/screenshots/purchase-order.png) |
-| Real-time notifications created by the daily `inventory:check-forecasts` job. | A purchase order with its lines, supplier and actions (receive stock, export PDF). |
-
-**Roles & permissions**
-
-[![Roles and permissions](assets/screenshots/permissions.png)](assets/screenshots/permissions.png)
-
-Roles with their user counts; each role's permissions are edited per resource and action.
-
-**Demo video:** _link coming soon_
+| KPI cards, the last 7 days of stock movements and stock value by category. | Each product's 30-day demand, safety stock and days of stock left, labelled "AI model" or "Sales average". |
+| **Purchase orders** | **Purchase order detail** |
+| [![Purchase order list](assets/screenshots/purchase-orders.png)](assets/screenshots/purchase-orders.png) | [![Purchase order detail](assets/screenshots/purchase-order.png)](assets/screenshots/purchase-order.png) |
+| Purchase orders with supplier, status and value. | One order's lines, supplier and actions (receive stock, export PDF). |
+| **Sales order with invoice** | **Invoice PDF** |
+| [![Sales order with invoice](assets/screenshots/sales-order.png)](assets/screenshots/sales-order.png) | [![Invoice PDF](assets/screenshots/invoice-pdf.png)](assets/screenshots/invoice-pdf.png) |
+| A sales order, its invoice and payments. | The invoice PDF generated by the API (DomPDF). |
+| **Stock alerts** | **Roles & permissions** |
+| [![Notification panel](assets/screenshots/notification.png)](assets/screenshots/notification.png) | [![Roles and permissions](assets/screenshots/permissions.png)](assets/screenshots/permissions.png) |
+| Real-time notifications created by the daily `inventory:check-forecasts` job. | Roles with their user counts; permissions are edited per resource and action. |
 
 ## Demo login
 
@@ -60,7 +65,8 @@ docker compose up --build
 ```
 
 The first start builds the images, creates the database, seeds the demo data (users, 20 products
-with 180 days of sales, 2 newly launched products, supplier deliveries) and queues a first training run of the ML models.
+with 180 days of sales, 2 newly launched products, supplier deliveries, 30 days of stock-movement
+history) and queues a first training run of the ML models.
 After a few minutes open **http://localhost:3000** and sign in with `admin@qollab.com` / `password`.
 
 | URL | Service |
@@ -183,19 +189,19 @@ and a reorder point of 7 × 10 + 36 = **106 units**. The API returns these four 
 
 | | Prophet | 30-day sales average | Seasonal naive |
 | --- | ---: | ---: | ---: |
-| Average error (MAE, units/day) | **2.00** | 2.70 | 2.75 |
-| Average percentage error (MAPE) | **33.6%** | 44.6% | 48.9% |
-| Product-windows with the lowest error | **59 of 80** | 11 of 80 | 5 of 80 |
+| Average error (MAE, units/day) | **2.17** | 2.88 | 2.81 |
+| Average percentage error (MAPE) | **34.0%** | 45.0% | 46.9% |
+| Product-windows with the lowest error | **58 of 80** | 9 of 80 | 9 of 80 |
 
-(5 product-windows were a tie.) Prophet had the lowest average error in each of the 4 windows. The demo data is synthetic (generated with a clean weekly pattern and trend), so results on real sales would differ.
+(4 product-windows were a tie.) Prophet had the lowest average error in each of the 4 windows. The demo data is synthetic (generated with a clean weekly pattern and trend), so results on real sales would differ.
 
 ## Tests
 
 | Suite | Tests | What it covers |
 | --- | ---: | --- |
-| Backend — Pest (`backend/tests`) | 110 (305 assertions) | API modules, auth and permissions, stock and purchase orders, prediction sync and fallback (with `Http::fake()`) |
-| ML service — pytest (`ml-service/tests`) | 13 | Missing-date filling, refusing too little training data, `/predict` returns 30 rows that are never negative, error codes |
-| Frontend E2E — Playwright (`frontend/e2e`) | 15 | Login, signup, password reset, admin pages, staff access restrictions |
+| Backend — Pest (`backend/tests`) | 152 (462 assertions) | API modules, auth and the role/permission matrix, stock, purchase orders, the sales order → invoice → payment lifecycle, stock alerts, report PDFs, prediction sync and fallback (with `Http::fake()`) |
+| ML service — pytest (`ml-service/tests`) | 15 | Missing-date filling, refusing too little training data, `/predict` returns 30 rows that are never negative, error codes |
+| Frontend E2E — Playwright (`frontend/e2e`) | 17 | Login, signup, password reset, admin pages, staff access restrictions (includes 2 sign-in setup steps; 8 more screenshot tests run only with `SCREENSHOTS=1`) |
 
 All pass as of the latest commit. With the Docker stack running:
 
@@ -214,7 +220,7 @@ Load test results are in [PERFORMANCE.md](PERFORMANCE.md).
 
 ### Regenerating the screenshots
 
-[`frontend/e2e/screenshots.spec.ts`](frontend/e2e/screenshots.spec.ts) logs in as the admin and saves the five images above to `assets/screenshots/` (1440×900, 2× pixel density, dark theme). It only runs when `SCREENSHOTS=1` is set, so it is never part of the normal E2E run. With a freshly seeded Docker stack (the first training run has finished):
+[`frontend/e2e/screenshots.spec.ts`](frontend/e2e/screenshots.spec.ts) logs in as the admin and saves the eight images above to `assets/screenshots/` (1440×900, 2× pixel density, dark theme). It only runs when `SCREENSHOTS=1` is set, so it is never part of the normal E2E run. With a freshly seeded Docker stack (the first training run has finished):
 
 ```bash
 docker compose exec api php artisan inventory:check-forecasts   # creates the stock-out alerts
@@ -228,7 +234,7 @@ The script fails instead of capturing a misleading image if, for example, the fo
 
 ## Table of Contents
 
-- [Screenshots \& demo](#screenshots--demo)
+- [Screenshots](#screenshots)
 - [Demo login](#demo-login)
 - [Quick Start](#quick-start)
 - [Architecture](#architecture)
@@ -279,7 +285,7 @@ The script fails instead of capturing a misleading image if, for example, the fo
 
 | Layer                    | Technology                    | Version   |
 | ------------------------ | ----------------------------- | --------- |
-| **Frontend Framework**   | Next.js (App Router)          | 16.2.3    |
+| **Frontend Framework**   | Next.js (App Router)          | 16.5.1    |
 | **UI Library**           | React                         | 19.2.4    |
 | **Styling**              | Tailwind CSS                  | 4.x       |
 | **Component Library**    | shadcn/ui (Radix Nova)        | 4.3.0     |
@@ -290,9 +296,9 @@ The script fails instead of capturing a misleading image if, for example, the fo
 | **Charts**               | Recharts                      | 3.x       |
 | **E2E Testing**          | Playwright                    | 1.59.x    |
 | **Backend Framework**    | Laravel                       | 12.x      |
-| **PHP**                  | PHP                           | ≥ 8.2     |
+| **PHP**                  | PHP                           | ≥ 8.3     |
 | **Authentication**       | Laravel Sanctum (SPA cookies) | 4.x       |
-| **WebSockets**           | Laravel Reverb                | 1.10.x    |
+| **WebSockets**           | Laravel Reverb                | 1.15.x    |
 | **PDF Generation**       | barryvdh/laravel-dompdf       | 3.x       |
 | **Backend Testing**      | Pest PHP                      | 3.x       |
 | **Database**             | MySQL                         | 8.0+      |
@@ -316,7 +322,7 @@ With Docker you only need [Docker Desktop](https://www.docker.com/products/docke
 | ------------ | ------------ | -------------------- | ------------------------------------------------- |
 | **Node.js**  | 20.x LTS     | `node --version`     | [nodejs.org](https://nodejs.org/)                 |
 | **npm**      | 10.x         | `npm --version`      | Bundled with Node.js                              |
-| **PHP**      | 8.2          | `php --version`      | [php.net](https://www.php.net/downloads)          |
+| **PHP**      | 8.3          | `php --version`      | [php.net](https://www.php.net/downloads)          |
 | **Composer** | 2.x          | `composer --version` | [getcomposer.org](https://getcomposer.org/)       |
 | **MySQL**    | 8.0          | `mysql --version`    | [dev.mysql.com](https://dev.mysql.com/downloads/) |
 | **Python**   | 3.12         | `python --version`   | [python.org](https://www.python.org/downloads/)   |
@@ -348,7 +354,7 @@ Qollab/
 │   ├── database/
 │   │   ├── factories/          # Model factories
 │   │   ├── migrations/         # 28 migration files
-│   │   └── seeders/            # 12 seeder files (roles, users, products, demo sales history)
+│   │   └── seeders/            # 11 seeder files (roles, users, products, demo sales history)
 │   ├── routes/                 # api.php, web.php, console.php, channels.php
 │   ├── tests/                  # Pest PHP tests (Feature & Unit)
 │   ├── composer.json
@@ -361,7 +367,7 @@ Qollab/
 │   ├── types/                  # TypeScript type definitions
 │   ├── e2e/                    # Playwright E2E tests
 │   ├── package.json
-│   └── .env.local
+│   └── .env.example
 ├── ml-service/                 # FastAPI ML micro-service
 │   ├── main.py                 # FastAPI entry point (train / predict endpoints)
 │   ├── db.py                   # Loads sales and delivery history from MySQL
@@ -370,12 +376,16 @@ Qollab/
 │   ├── EVALUATION.md           # Backtest results
 │   ├── tests/                  # pytest suite
 │   ├── requirements.txt        # Pinned runtime dependencies
-│   └── requirements-dev.txt    # + pytest, httpx
+│   ├── requirements-dev.txt    # + pytest, httpx, ruff
+│   └── ruff.toml               # Python lint and format settings
 ├── load-testing/               # Artillery load test scenarios & results
 │   ├── backend-scenarios.yml
 │   ├── backend-processor.js    # Copies the XSRF cookie into a header, like the browser
 │   └── ml-service-scenarios.yml
-├── docker-compose.yml          # Full stack in one command
+├── .github/workflows/ci.yml    # CI: Pint + Pest, ruff + pytest, ESLint + tsc
+├── docker-compose.yml          # Full stack in one command (local demo)
+├── docker-compose.prod.yml     # Production override (Nginx + PHP-FPM, secrets from .env)
+├── .env.prod.example           # Settings for the production override
 └── PERFORMANCE.md              # Load test results
 ```
 
@@ -389,8 +399,6 @@ Qollab/
 git clone https://github.com/shivammodi0807/inventoryManagement.git
 cd inventoryManagement
 ```
-
-<!-- TODO: Update the clone URL if the repository is hosted elsewhere. -->
 
 ---
 
@@ -530,9 +538,7 @@ php artisan migrate:fresh --seed
 7. `SupplierSeeder` — Sample suppliers
 8. `WarehouseSeeder` — Sample warehouses
 9. `ProductSeeder` — Sample products
-10. `DemoForecastDataSeeder` — 18 more products and ~180 days of sales orders for all 20 products (weekly pattern, trend, noise), 4 suppliers with ~90 purchase orders and real delivery dates, customers and stock levels. It also adds 2 "recently launched" products with only 21 days of sales: too little to train a model on, so the forecast uses their sales average. Uses a fixed random seed, so every run produces the same data; dates are counted back from today.
-
-> **Note**: `HistoricalDataSeeder` is an older seeder that is **not** called by `DatabaseSeeder`. It writes stock-movement logs, which the ML service does not read, so it is not needed for forecasting.
+10. `DemoForecastDataSeeder` — 18 more products and ~180 days of sales orders for all 20 products (weekly pattern, trend, noise), 4 suppliers with ~90 purchase orders and real delivery dates, customers and stock levels. It also adds 2 "recently launched" products with only 21 days of sales: too little to train a model on, so the forecast uses their sales average. It also writes the stock-movement audit log (`inventory_logs`) for the last 30 days of sales and deliveries, which feeds the dashboard's movement chart and activity feed. Uses a fixed random seed, so every run produces the same data; dates are counted back from today.
 
 ---
 
@@ -591,7 +597,7 @@ No additional code-generation steps are needed. The shadcn/ui components are alr
 
 #### Option A — Run All Services Manually
 
-Open **five** terminal windows (Terminal 5 and 6 are optional):
+Open **six** terminal windows (Terminals 5 and 6 are optional):
 
 ```bash
 # Terminal 1 — Backend API (http://localhost:8000)
@@ -637,7 +643,7 @@ php artisan schedule:work
 | Service | What it runs |
 | --- | --- |
 | `mysql` | MySQL 8.4 (data kept in the `mysql-data` volume) |
-| `api` | Laravel API on :8000 with 4 PHP workers; runs migrations and, on an empty database, seeds demo data and queues a first ML training run |
+| `api` | Laravel API on :8000 with 4 PHP workers; runs migrations, links `public/storage` for product images and, on an empty database, seeds demo data and queues a first ML training run |
 | `queue` | `php artisan queue:work` (background jobs, including model training) |
 | `scheduler` | `php artisan schedule:work` (nightly training at 02:00, stock-out check at 08:00) |
 | `reverb` | Laravel Reverb WebSocket server on :8080 |
@@ -651,7 +657,7 @@ docker compose exec api php artisan migrate:fresh --seed   # reset to fresh demo
 docker compose down                  # stop (add -v to also delete the database and models)
 ```
 
-The compose file contains a fixed `APP_KEY` and simple database passwords for local demos only.
+The compose file contains a fixed `APP_KEY` and simple database passwords for local demos only. For a server, use the production override described in [Deployment](#deployment).
 
 #### Option C — Available Scripts
 
@@ -782,12 +788,16 @@ All protected endpoints use a `permission:action,resource` middleware. Actions a
 
 The four seeded roles have these default access levels:
 
-| Role        | Access Level                                                     |
-| ----------- | ---------------------------------------------------------------- |
-| **Admin**   | Full access to all resources (sealed — cannot be deleted)        |
-| **Manager** | CRUD on inventory, suppliers, purchase orders; read on all       |
-| **Staff**   | Read-only access to operational data                             |
-| **Guest**   | Default for new signups — no permissions until admin grants them |
+| Role        | Access Level                                                                                         |
+| ----------- | ---------------------------------------------------------------------------------------------------- |
+| **Admin**   | Everything, including users, roles and deletes (sealed — cannot be deleted)                          |
+| **Manager** | View, create and edit inventory, suppliers, warehouses, purchase orders and sales; receive goods; reports |
+| **Staff**   | View inventory, suppliers, warehouses, purchase orders and sales; receive goods; no reports          |
+| **Guest**   | Default for new signups — no permissions until an admin grants them                                  |
+
+Sales (customers, sales orders, invoices and payments) use the `sales` resource, and the report pages and
+PDF exports need `view report`. The sidebar and the action buttons follow the same permissions, so a role
+only sees what it can use.
 
 ---
 
@@ -797,7 +807,7 @@ The application uses Laravel's scheduler and database queue:
 
 | Schedule       | Command / Job                        | Description                                                                               |
 | -------------- | ------------------------------------ | ----------------------------------------------------------------------------------------- |
-| Daily at 08:00 | `inventory:check-forecasts`          | Scans for products predicted to stock out within 7 days and notifies Admins/Managers      |
+| Daily at 08:00 | `inventory:check-forecasts`          | Notifies Admins/Managers about products at or below their forecast reorder point       |
 | Daily at 02:00 | `TrainPredictiveModels` (queued job) | Retrains demand and lead-time models for all active products/suppliers via the ML service |
 
 To run the scheduler locally:
@@ -841,7 +851,8 @@ php artisan tinker --execute="dispatch_sync(new \App\Modules\Analytics\Jobs\Trai
 | 5   | `Vite manifest not found`                                   | Backend Vite assets not built                  | Run `cd backend && npm run build`                                                                        |
 | 6   | `Connection refused` on port 8080                           | Reverb not running                             | Run `php artisan reverb:start` or set `BROADCAST_CONNECTION=log` to disable                              |
 | 7   | `ModuleNotFoundError: No module named 'prophet'`            | Prophet not installed                          | Run `pip install prophet` inside the venv. On Windows, install C++ Build Tools first                     |
-| 8   | `ERROR: No matching distribution found for prophet`         | Python version without Prophet wheels          | Use Python 3.12 (the tested version), or run the ML service with Docker                                  || 9   | Frontend shows blank page / 500                             | API unreachable                                | Verify `NEXT_PUBLIC_API_URL` matches the running backend URL                                             |
+| 8   | `ERROR: No matching distribution found for prophet`         | Python version without Prophet wheels          | Use Python 3.12 (the tested version), or run the ML service with Docker                                  |
+| 9   | Frontend shows blank page / 500                             | API unreachable                                | Verify `NEXT_PUBLIC_API_URL` matches the running backend URL                                             |
 | 10  | `Permission denied` errors in dashboard                     | User role lacks permission                     | Log in as `admin@qollab.com` or grant permissions via Settings → Roles                                   |
 | 11  | Forecast page shows "Sales average" for every product       | Models not trained yet, or ML service down     | Start the ML service and run the training job (see [ML Data Pipeline](#ml-data-pipeline))                |
 
@@ -895,12 +906,16 @@ Playwright is configured with three test projects:
 - **guest** — Unauthenticated user tests (`*.guest.spec.ts`)
 - **admin** — Admin user tests (`*.admin.spec.ts`)
 - **staff** — Staff user tests (`*.staff.spec.ts`)
+- **screenshots** — Regenerates the README images; runs only with `SCREENSHOTS=1` (see [Regenerating the screenshots](#regenerating-the-screenshots))
 
-### Frontend Linting
+### Linting and type checks
+
+CI runs the same checks:
 
 ```bash
-cd frontend
-npm run lint
+cd backend && ./vendor/bin/pint --test        # PHP formatting (Laravel Pint)
+cd ml-service && ruff check . && ruff format --check .   # Python lint and format
+cd frontend && npm run lint && npx tsc --noEmit          # ESLint and TypeScript
 ```
 
 ### Load Testing (Artillery)
@@ -924,59 +939,40 @@ artillery run ml-service-scenarios.yml
 ## Known Limitations
 
 - **Demo data is synthetic.** The forecast accuracy in [EVALUATION.md](ml-service/EVALUATION.md) was measured on generated sales with a clean weekly pattern; real sales would score differently. The rolling backtest covers only the last 8 weeks.
-- **The lead-time model does not beat a simple average.** In the [evaluation](ml-service/EVALUATION.md#lead-time-model) its average error is 2.19 days against 2.06 days for predicting each supplier's mean lead time, and it is better for only 1 of 4 suppliers. With only the order month and a winter flag as features, it mostly learns the supplier's average delay. Its standard deviation is still what the safety stock uses.
-- **Development servers.** Docker runs `php artisan serve` (4 workers) and a single uvicorn process; production would use PHP-FPM/Octane and multiple ML workers.
+- **The lead-time model does not beat a simple average.** In the [evaluation](ml-service/EVALUATION.md#lead-time-model) its average error is 2.12 days against 2.07 days for predicting each supplier's mean lead time, and it is better for only 2 of 4 suppliers. With only the order month and a winter flag as features, it mostly learns the supplier's average delay. Its standard deviation is still what the safety stock uses.
+- **The demo compose file uses development servers.** `docker compose up` runs `php artisan serve` (4 workers) and one uvicorn process so it starts with no setup. The [production override](#deployment) uses PHP-FPM behind Nginx and 2 uvicorn workers; it was tested locally over plain HTTP, not on a real server behind HTTPS.
+- **Low-stock alerts repeat.** While a product stays at or below its reorder point, every stock change
+  sends another low-stock notification (overstock alerts fire only once, when stock first crosses the limit).
+- **Notifications and mail.** Mail defaults to the `log` driver, so password-reset and verification emails are written to the log until SMTP is configured.
 
 ---
 
 ## Deployment
 
-### Environment Variables to Change for Production
+[`docker-compose.prod.yml`](docker-compose.prod.yml) turns the demo setup into a production one:
 
-```env
-# backend/.env
-APP_ENV=production
-APP_DEBUG=false
-APP_URL=https://your-domain.com
-FRONTEND_URL=https://app.your-domain.com
-SANCTUM_STATEFUL_DOMAINS=app.your-domain.com
-SESSION_SECURE_COOKIE=true
-SESSION_DOMAIN=.your-domain.com
-REVERB_SCHEME=https
-```
-
-```env
-# frontend/.env.local
-NEXT_PUBLIC_API_URL=https://your-domain.com
-NEXT_PUBLIC_REVERB_SCHEME="https"
-NEXT_PUBLIC_REVERB_HOST="your-domain.com"
-```
-
-### Build Commands
+| | Local demo (`docker-compose.yml`) | Production override |
+| --- | --- | --- |
+| Laravel | `php artisan serve` | PHP-FPM behind Nginx, OPcache, cached config/routes/views ([`backend/Dockerfile.prod`](backend/Dockerfile.prod)) |
+| Settings | `APP_DEBUG=true`, fixed demo key and passwords | `APP_ENV=production`, `APP_DEBUG=false`, every secret from `.env` (compose refuses to start if one is missing) |
+| Dependencies | Includes test tools | No dev dependencies in the PHP, Python and Node images; Node runs as a non-root user |
+| Exposed ports | 3000, 8000, 8001, 8080, 3307 | 3000 (frontend), 8000 (Nginx), 8080 (WebSockets) only |
+| ML service | 1 uvicorn process | 2 uvicorn workers |
+| Demo data | Seeded on first start | Only if `SEED_DEMO_DATA=true` |
 
 ```bash
-# Backend — optimize for production
-cd backend
-composer install --no-dev --optimize-autoloader
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-npm run build
-
-# Frontend — production build
-cd frontend
-npm run build
-npm run start   # or deploy the .next/ output to Vercel / Node server
+cp .env.prod.example .env      # fill in every value (see the comments in the file)
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 ```
 
-### Reverse Proxy (Nginx)
+Put a reverse proxy with HTTPS (Caddy, Traefik, Nginx or a cloud load balancer) in front of ports 3000,
+8000 and 8080, and keep `SESSION_SECURE_COOKIE=true`. Uploaded product images are kept in the
+`storage-public` volume and served by Nginx. If you seed the demo data, change the demo passwords
+straight away (user menu → Account → Change password).
 
-A reverse proxy is recommended to serve the backend, frontend, and WebSocket connections under a single domain. Key points:
-
-- Proxy `/api/*` and `/sanctum/*` to the Laravel backend (port 8000)
-- Proxy WebSocket upgrades on port 8080 for Reverb
-- Serve the Next.js app on the root domain or a subdomain
-- Enable HTTPS with valid SSL certificates
+Without Docker, the same steps apply by hand: `composer install --no-dev --optimize-autoloader`,
+`php artisan optimize`, PHP-FPM behind a web server with `backend/public` as the document root,
+`npm run build && npm run start` for the frontend, and `uvicorn main:app --workers 2` for the ML service.
 
 ---
 
@@ -990,10 +986,11 @@ A reverse proxy is recommended to serve the backend, frontend, and WebSocket con
 
 Please ensure:
 
-- All existing tests pass (`composer test` and `npm run test:e2e`)
+- All existing tests pass (`composer test`, `python -m pytest` in `ml-service` and `npm run test:e2e`)
 - New features include appropriate tests
 - PHP code is formatted with Pint: `cd backend && ./vendor/bin/pint`
-- TypeScript code passes ESLint: `cd frontend && npm run lint`
+- Python code passes ruff: `cd ml-service && ruff check . && ruff format --check .`
+- TypeScript code passes ESLint and the type check: `cd frontend && npm run lint && npx tsc --noEmit`
 
 ---
 

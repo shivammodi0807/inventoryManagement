@@ -56,6 +56,9 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
         deviceScaleFactor: 2,
         colorScheme: "dark",
+        // Full Chromium (new headless mode) has the built-in PDF viewer needed for the
+        // invoice screenshot; the default headless shell only downloads PDFs.
+        channel: "chromium",
       },
     },
   ],

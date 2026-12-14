@@ -45,7 +45,7 @@ jobs:
         run: php artisan test
 
   ml-service:
-    name: ML service (pytest)
+    name: ML service (ruff + pytest)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -62,6 +62,9 @@ jobs:
             ml-service/requirements-dev.txt
 
       - run: pip install -r requirements-dev.txt
+
+      - name: Ruff (lint + format check)
+        run: ruff check . && ruff format --check .
 
       # The tests use in-memory data and a temporary model folder; no MySQL needed.
       - run: python -m pytest
