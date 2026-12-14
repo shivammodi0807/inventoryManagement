@@ -1,6 +1,6 @@
 # Performance and Load Testing Report
 
-Load tests of the Qollab ML service and Laravel API, re-run on 2026-12-10 against the real
+Load tests of the SupplySense ML service and Laravel API, re-run on 2026-12-10 against the real
 forecasting endpoints. The earlier version of this report measured placeholder ML endpoints
 that returned two hard-coded dates, so its ML numbers (3 ms mean latency) did not describe
 the real service and have been replaced.

@@ -10,7 +10,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->role = Role::firstOrCreate(['name' => 'Staff', 'description' => 'Staff role']);
     $this->user = User::factory()->create([
-        'email' => 'staff@qollab.com',
+        'email' => 'staff@supplysense.com',
         'password' => Hash::make('current-pass-1'),
         'role_id' => $this->role->id,
         'is_active' => true,
@@ -37,7 +37,7 @@ test('GET /api/user returns the exact UserResource shape the frontend expects', 
         ->assertJsonMissing(['remember_token']);
 
     expect($response->json('role.name'))->toBe('Staff');
-    expect($response->json('email'))->toBe('staff@qollab.com');
+    expect($response->json('email'))->toBe('staff@supplysense.com');
 });
 
 test('authenticated user can update their own profile', function () {
@@ -45,19 +45,19 @@ test('authenticated user can update their own profile', function () {
 
     $response = $this->putJson('/api/user/profile', [
         'full_name' => 'Updated Name',
-        'email' => 'updated@qollab.com',
+        'email' => 'updated@supplysense.com',
     ]);
 
     $response->assertOk()
         ->assertJsonPath('full_name', 'Updated Name')
-        ->assertJsonPath('email', 'updated@qollab.com');
+        ->assertJsonPath('email', 'updated@supplysense.com');
 
-    expect($this->user->fresh()->email)->toBe('updated@qollab.com');
+    expect($this->user->fresh()->email)->toBe('updated@supplysense.com');
 });
 
 test('profile update rejects an email already taken by another user', function () {
     User::factory()->create([
-        'email' => 'taken@qollab.com',
+        'email' => 'taken@supplysense.com',
         'role_id' => $this->role->id,
     ]);
 
@@ -65,14 +65,14 @@ test('profile update rejects an email already taken by another user', function (
 
     $this->putJson('/api/user/profile', [
         'full_name' => 'Whoever',
-        'email' => 'taken@qollab.com',
+        'email' => 'taken@supplysense.com',
     ])->assertStatus(422)->assertJsonValidationErrors(['email']);
 });
 
 test('profile update is rejected when unauthenticated', function () {
     $this->putJson('/api/user/profile', [
         'full_name' => 'X',
-        'email' => 'x@qollab.com',
+        'email' => 'x@supplysense.com',
     ])->assertStatus(401);
 });
 

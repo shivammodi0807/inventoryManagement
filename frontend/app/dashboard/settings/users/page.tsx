@@ -121,7 +121,7 @@ export default function UsersPage() {
           </div>
           <h1 className="text-4xl font-semibold tracking-tight text-foreground">User Directory</h1>
           <p className="text-base text-muted-foreground font-medium">
-            Provision and manage personnel access across the Qollab infrastructure.
+            Provision and manage personnel access across the SupplySense infrastructure.
           </p>
         </div>
         {canCreate && (

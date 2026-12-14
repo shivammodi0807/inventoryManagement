@@ -30,7 +30,7 @@ class ResetPasswordNotification extends Notification
         $expireMinutes = config('auth.passwords.users.expire', 60);
 
         return (new MailMessage)
-            ->subject('Reset Your Qollab Password')
+            ->subject('Reset Your SupplySense Password')
             ->line('You are receiving this email because we received a password reset request for your account.')
             ->action('Reset Password', $url)
             ->line(sprintf('This link will expire in %d minutes.', $expireMinutes))

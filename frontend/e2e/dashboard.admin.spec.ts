@@ -14,7 +14,7 @@ test.describe("admin dashboard flows", () => {
     await page.goto("/dashboard/settings/users");
     await expect(page.getByRole("heading", { name: /^user directory$/i })).toBeVisible();
     // Seeded admin should always be present.
-    await expect(page.getByText("admin@qollab.com").first()).toBeVisible();
+    await expect(page.getByText("admin@supplysense.com").first()).toBeVisible();
     // Admin sees the "Provision User" CTA.
     await expect(
       page.getByRole("link", { name: /provision user/i }),

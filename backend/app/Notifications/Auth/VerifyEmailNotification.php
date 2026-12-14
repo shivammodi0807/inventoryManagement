@@ -26,7 +26,7 @@ class VerifyEmailNotification extends Notification
     public function toMail(object $notifiable): MailMessage
     {
         $verifyUrl = $this->verificationUrl($notifiable);
-        $appName = config('app.name', 'Qollab');
+        $appName = config('app.name', 'SupplySense');
 
         return (new MailMessage)
             ->subject("Verify your {$appName} email address")

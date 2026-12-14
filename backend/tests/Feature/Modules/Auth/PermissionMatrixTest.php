@@ -24,19 +24,19 @@ beforeEach(function () {
     $this->staffRole = Role::where('name', 'Staff')->firstOrFail();
 
     $this->admin = User::factory()->create([
-        'email' => 'admin@qollab.test',
+        'email' => 'admin@supplysense.test',
         'role_id' => $this->adminRole->id,
         'is_active' => true,
     ]);
 
     $this->manager = User::factory()->create([
-        'email' => 'manager@qollab.test',
+        'email' => 'manager@supplysense.test',
         'role_id' => $this->managerRole->id,
         'is_active' => true,
     ]);
 
     $this->staff = User::factory()->create([
-        'email' => 'staff@qollab.test',
+        'email' => 'staff@supplysense.test',
         'role_id' => $this->staffRole->id,
         'is_active' => true,
     ]);
@@ -76,22 +76,22 @@ test('admin can create a new user via /api/users', function () {
     $this->actingAs($this->admin)
         ->postJson('/api/users', [
             'full_name' => 'Brand New',
-            'email' => 'new@qollab.test',
+            'email' => 'new@supplysense.test',
             'password' => 'StrongPass-123!',
             'role_id' => $this->staffRole->id,
         ])
         ->assertCreated()
-        ->assertJsonPath('email', 'new@qollab.test')
+        ->assertJsonPath('email', 'new@supplysense.test')
         ->assertJsonPath('role.name', 'Staff');
 
-    expect(User::where('email', 'new@qollab.test')->exists())->toBeTrue();
+    expect(User::where('email', 'new@supplysense.test')->exists())->toBeTrue();
 });
 
 test('manager cannot create a new user via /api/users', function () {
     $this->actingAs($this->manager)
         ->postJson('/api/users', [
             'full_name' => 'X',
-            'email' => 'x@qollab.test',
+            'email' => 'x@supplysense.test',
             'password' => 'StrongPass-123!',
             'role_id' => $this->staffRole->id,
         ])
@@ -102,7 +102,7 @@ test('staff cannot create a new user via /api/users', function () {
     $this->actingAs($this->staff)
         ->postJson('/api/users', [
             'full_name' => 'X',
-            'email' => 'x@qollab.test',
+            'email' => 'x@supplysense.test',
             'password' => 'StrongPass-123!',
             'role_id' => $this->staffRole->id,
         ])

@@ -13,7 +13,7 @@ uses(RefreshDatabase::class);
 beforeEach(function () {
     $this->role = Role::firstOrCreate(['name' => 'Staff', 'description' => 'Staff role']);
     $this->user = User::factory()->create([
-        'email' => 'reset-me@qollab.test',
+        'email' => 'reset-me@supplysense.test',
         'password' => Hash::make('old-password-1'),
         'role_id' => $this->role->id,
         'is_active' => true,
@@ -33,7 +33,7 @@ test('forgot-password sends a reset link for a known email', function () {
 test('forgot-password returns the same response for an unknown email (no enumeration)', function () {
     Notification::fake();
 
-    $this->postJson('/api/password/forgot', ['email' => 'nobody@qollab.test'])
+    $this->postJson('/api/password/forgot', ['email' => 'nobody@supplysense.test'])
         ->assertOk()
         ->assertJsonPath('status', 'password-reset-link-sent');
 
@@ -75,7 +75,7 @@ test('reset-password rejects an invalid token', function () {
 test('reset-password rejects an unknown email even with a token-shaped string', function () {
     $this->postJson('/api/password/reset', [
         'token' => 'whatever',
-        'email' => 'nobody@qollab.test',
+        'email' => 'nobody@supplysense.test',
         'password' => 'brand-new-pass-9',
         'password_confirmation' => 'brand-new-pass-9',
     ])

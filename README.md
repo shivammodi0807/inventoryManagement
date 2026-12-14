@@ -1,4 +1,6 @@
-# Qollab
+# SupplySense
+
+**Inventory and Demand Forecasting**
 
 [![CI](https://github.com/shivammodi0807/inventoryManagement/actions/workflows/ci.yml/badge.svg)](https://github.com/shivammodi0807/inventoryManagement/actions/workflows/ci.yml)
 ![Laravel](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
@@ -7,7 +9,7 @@
 ![Prophet](https://img.shields.io/badge/Prophet-1.6-0668E1)
 ![License](https://img.shields.io/badge/License-MIT-blue.svg)
 
-Qollab is an inventory management system for small businesses that buy stock from suppliers and
+SupplySense is an inventory management system for small businesses that buy stock from suppliers and
 sell it to customers. It tracks stock across warehouses, runs purchasing and sales from order to
 invoice, and forecasts each product's demand so the team knows what to reorder and when. It was
 built as an MCA capstone project.
@@ -78,9 +80,9 @@ training run of the ML models. After a few minutes, open **http://localhost:3000
 
 | Role | Email |
 | --- | --- |
-| Admin | `admin@qollab.com` |
-| Manager | `manager@qollab.com` |
-| Staff | `staff@qollab.com` |
+| Admin | `admin@supplysense.com` |
+| Manager | `manager@supplysense.com` |
+| Staff | `staff@supplysense.com` |
 
 | URL | Service |
 | --- | --- |
@@ -449,7 +451,7 @@ inventoryManagement/
 | `Connection refused` on port 8080 | Reverb not running | `php artisan reverb:start`, or set `BROADCAST_CONNECTION=log` |
 | `No module named 'prophet'` or no matching Prophet distribution | Prophet not installed, or wrong Python version | Use Python 3.12 in the venv and `pip install -r requirements.txt`; on Windows install the C++ Build Tools first, or use Docker |
 | Frontend shows a blank page or 500 | API unreachable | Check that `NEXT_PUBLIC_API_URL` matches the running API |
-| "Permission denied" in the dashboard | The role lacks a permission | Log in as `admin@qollab.com` or grant it under Settings → Roles |
+| "Permission denied" in the dashboard | The role lacks a permission | Log in as `admin@supplysense.com` or grant it under Settings → Roles |
 | Forecast page shows "Sales average" for every product | Models not trained yet, or ML service down | Start the ML service and run the training job (see [Run it](#run-it)) |
 
 ## Known limitations

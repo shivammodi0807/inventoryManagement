@@ -30,7 +30,7 @@
                     <div style="color: #3b82f6; font-weight: 600; margin-top: 5px;">Period: {{ ucfirst($period) }} Analysis</div>
                 </td>
                 <td class="meta">
-                    <strong>Qollab Inventory Management</strong><br>
+                    <strong>SupplySense Inventory Management</strong><br>
                     Generated: {{ date('Y-m-d H:i') }}<br>
                     Range: {{ now()->startOf($period)->format('M d') }} - {{ now()->format('M d, Y') }}
                 </td>
@@ -98,7 +98,7 @@
 
         <div class="footer">
             Confidential - Internal Use Only<br>
-            &copy; {{ date('Y') }} Qollab Systems. All rights reserved.
+            &copy; {{ date('Y') }} SupplySense Systems. All rights reserved.
         </div>
     </div>
 </body>

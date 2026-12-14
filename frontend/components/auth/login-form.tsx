@@ -109,7 +109,7 @@ export function LoginForm({
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Welcome back</CardTitle>
           <CardDescription>
-            Sign in with your Qollab account to continue
+            Sign in with your SupplySense account to continue
           </CardDescription>
         </CardHeader>
         <CardContent>

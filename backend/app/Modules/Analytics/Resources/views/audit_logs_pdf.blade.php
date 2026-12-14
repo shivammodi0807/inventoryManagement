@@ -30,7 +30,7 @@
                     <div style="color: #6366f1; font-weight: 600; margin-top: 5px;">Compliance & History Record</div>
                 </td>
                 <td class="meta">
-                    <strong>Qollab Inventory Management</strong><br>
+                    <strong>SupplySense Inventory Management</strong><br>
                     Date: {{ date('M d, Y') }}<br>
                     Time: {{ date('H:i') }}<br>
                     Ref: #AUD-{{ date('Ymd') }}
@@ -73,7 +73,7 @@
 
         <div class="footer">
             Official Document - Unauthorized alteration is prohibited.<br>
-            &copy; {{ date('Y') }} Qollab Systems. All rights reserved.
+            &copy; {{ date('Y') }} SupplySense Systems. All rights reserved.
         </div>
     </div>
 </body>

@@ -11,7 +11,7 @@ beforeEach(function () {
     // Basic setup needed for User model to work properly (roles)
     $this->role = Role::firstOrCreate(['name' => 'admin', 'description' => 'Admin role']);
     $this->user = User::factory()->create([
-        'email' => 'test@qollab.com',
+        'email' => 'test@supplysense.com',
         'password' => Hash::make('password123'),
         'role_id' => $this->role->id,
         'is_active' => true,
@@ -25,7 +25,7 @@ test('can retrieve csrf cookie', function () {
 
 test('can login with valid credentials', function () {
     $response = $this->withHeaders(['referer' => 'http://localhost:3000'])->postJson('/api/login', [
-        'email' => 'test@qollab.com',
+        'email' => 'test@supplysense.com',
         'password' => 'password123',
     ]);
 
@@ -37,7 +37,7 @@ test('can login with valid credentials', function () {
 
 test('cannot login with invalid credentials', function () {
     $response = $this->withHeaders(['referer' => 'http://localhost:3000'])->postJson('/api/login', [
-        'email' => 'test@qollab.com',
+        'email' => 'test@supplysense.com',
         'password' => 'wrongpassword',
     ]);
 
@@ -51,7 +51,7 @@ test('inactive user cannot login', function () {
     $this->user->update(['is_active' => false]);
 
     $response = $this->withHeaders(['referer' => 'http://localhost:3000'])->postJson('/api/login', [
-        'email' => 'test@qollab.com',
+        'email' => 'test@supplysense.com',
         'password' => 'password123',
     ]);
 
@@ -67,7 +67,7 @@ test('can retrieve user data when authenticated', function () {
     $response = $this->withHeaders(['referer' => 'http://localhost:3000'])->getJson('/api/user');
 
     $response->assertStatus(200)
-        ->assertJsonPath('email', 'test@qollab.com');
+        ->assertJsonPath('email', 'test@supplysense.com');
 });
 
 test('cannot retrieve user data when not authenticated', function () {
@@ -78,7 +78,7 @@ test('cannot retrieve user data when not authenticated', function () {
 
 test('can logout successfully', function () {
     $this->withHeaders(['referer' => 'http://localhost:3000'])->postJson('/api/login', [
-        'email' => 'test@qollab.com',
+        'email' => 'test@supplysense.com',
         'password' => 'password123',
     ]);
     $this->assertAuthenticated();
@@ -92,13 +92,13 @@ test('can logout successfully', function () {
 test('login requests are rate limited', function () {
     for ($i = 0; $i < 5; $i++) {
         $this->withHeaders(['referer' => 'http://localhost:3000'])->postJson('/api/login', [
-            'email' => 'test@qollab.com',
+            'email' => 'test@supplysense.com',
             'password' => 'wrongpassword',
         ]);
     }
 
     $response = $this->withHeaders(['referer' => 'http://localhost:3000'])->postJson('/api/login', [
-        'email' => 'test@qollab.com',
+        'email' => 'test@supplysense.com',
         'password' => 'wrongpassword',
     ]);
 

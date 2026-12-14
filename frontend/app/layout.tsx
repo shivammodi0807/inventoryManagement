@@ -9,7 +9,7 @@ import { Toaster } from "@/components/ui/sonner";
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Qollab - Inventory Management System",
+  title: "SupplySense - Inventory and Demand Forecasting",
   description: "A comprehensive enterprise inventory management system",
 };
 

@@ -30,7 +30,7 @@
                     <div style="color: #3b82f6; font-weight: 600; margin-top: 5px;">Vendor Analytics Report</div>
                 </td>
                 <td class="meta">
-                    <strong>Qollab Inventory Management</strong><br>
+                    <strong>SupplySense Inventory Management</strong><br>
                     Generated: {{ date('M d, Y') }}<br>
                     Reference: #VND-{{ date('Ymd') }}
                 </td>
@@ -85,7 +85,7 @@
 
         <div class="footer">
             Confidential - Strategic Sourcing Use Only<br>
-            &copy; {{ date('Y') }} Qollab Systems. All rights reserved.
+            &copy; {{ date('Y') }} SupplySense Systems. All rights reserved.
         </div>
     </div>
 </body>
