@@ -82,9 +82,12 @@ export type RegisterPayload = {
   password_confirmation: string;
 };
 
-export const registerRequest = async (data: RegisterPayload): Promise<User> => {
+// False when the account was created but the verification email could not be sent.
+export type RegisteredUser = User & { verification_email_sent: boolean };
+
+export const registerRequest = async (data: RegisterPayload): Promise<RegisteredUser> => {
   await getCsrfCookie();
-  const res = await axiosApi.post<User>("/api/register", data);
+  const res = await axiosApi.post<RegisteredUser>("/api/register", data);
   return res.data;
 };
 

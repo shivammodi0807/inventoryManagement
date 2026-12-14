@@ -21,6 +21,8 @@ export function VerifyEmailPrompt() {
   const searchParams = useSearchParams();
   const { user, isAuthenticated } = useAuth();
   const email = searchParams.get("email") ?? user?.email ?? null;
+  // Set by the signup form when the account was created but the email failed.
+  const sendFailed = searchParams.get("sent") === "0";
 
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -55,7 +57,12 @@ export function VerifyEmailPrompt() {
       <CardHeader className="text-center">
         <CardTitle className="text-xl">Verify your email</CardTitle>
         <CardDescription>
-          {email ? (
+          {sendFailed ? (
+            <>
+              Your account was created, but we couldn&apos;t send the verification email. Sign in to
+              request a new one.
+            </>
+          ) : email ? (
             <>
               We sent a verification link to <strong>{email}</strong>. Click it to activate your
               account.
