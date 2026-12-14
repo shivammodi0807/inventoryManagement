@@ -14,7 +14,7 @@ export default function SignupPage() {
           <div className="flex size-6 items-center justify-center rounded-md bg-primary text-primary-foreground">
             <Sparkle className="size-5" />
           </div>
-          Qollab
+          SupplySense
         </Link>
         <SignupForm />
       </div>

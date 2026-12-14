@@ -7,7 +7,7 @@ import db
 from models.demand_predictor import predict_demand, train_prophet_model
 from models.lead_time_predictor import predict_lead_time, train_lead_time_model
 
-app = FastAPI(title="Qollab ML Service", description="Predictive Analytics for Inventory Management")
+app = FastAPI(title="SupplySense ML Service", description="Predictive Analytics for Inventory Management")
 
 
 class TrainDemandRequest(BaseModel):
@@ -35,7 +35,7 @@ def _db_error(exc: Exception) -> HTTPException:
 
 @app.get("/health")
 def health_check():
-    return {"status": "healthy", "service": "qollab-ml"}
+    return {"status": "healthy", "service": "supplysense-ml"}
 
 
 @app.post("/train/demand")

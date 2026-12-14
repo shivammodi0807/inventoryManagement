@@ -28,7 +28,7 @@ test.describe("public / unauthenticated routes", () => {
       page.getByText("Forgot your password?", { exact: true }),
     ).toBeVisible();
 
-    await page.getByLabel(/email/i).fill("admin@qollab.com");
+    await page.getByLabel(/email/i).fill("admin@supplysense.com");
     await page.getByRole("button", { name: /send reset link/i }).click();
 
     await expect(
@@ -40,7 +40,7 @@ test.describe("public / unauthenticated routes", () => {
     page,
   }) => {
     await page.goto("/forgot-password");
-    await page.getByLabel(/email/i).fill("nobody@qollab.test");
+    await page.getByLabel(/email/i).fill("nobody@supplysense.test");
     await page.getByRole("button", { name: /send reset link/i }).click();
 
     await expect(
@@ -50,7 +50,7 @@ test.describe("public / unauthenticated routes", () => {
 
   test("login form rejects invalid credentials", async ({ page }) => {
     await page.goto("/login");
-    await page.getByLabel(/email/i).fill("admin@qollab.com");
+    await page.getByLabel(/email/i).fill("admin@supplysense.com");
     await page.getByLabel("Password", { exact: true }).fill("wrong-password");
     await page.getByRole("button", { name: /sign in/i }).click();
 

@@ -16,7 +16,7 @@ test.describe("staff RBAC guards", () => {
   }) => {
     await page.goto("/dashboard/settings/users");
     await expect(page.getByText(/administrative blockade/i)).toBeVisible();
-    await expect(page.getByText("admin@qollab.com")).toHaveCount(0);
+    await expect(page.getByText("admin@supplysense.com")).toHaveCount(0);
   });
 
   test("staff can still reach their own /dashboard/account", async ({
@@ -24,7 +24,7 @@ test.describe("staff RBAC guards", () => {
   }) => {
     await page.goto("/dashboard/account");
     await expect(page.getByRole("heading", { name: /^account$/i })).toBeVisible();
-    await expect(page.getByText("staff@qollab.com")).toBeVisible();
+    await expect(page.getByText("staff@supplysense.com")).toBeVisible();
   });
 
   test("staff can view orders, suppliers and warehouses but gets no create buttons", async ({

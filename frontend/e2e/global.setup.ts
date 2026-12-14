@@ -6,8 +6,8 @@ const AUTH_DIR = path.join(__dirname, "..", "playwright", ".auth");
 const ADMIN_STATE = path.join(AUTH_DIR, "admin.json");
 const STAFF_STATE = path.join(AUTH_DIR, "staff.json");
 
-const ADMIN = { email: "admin@qollab.com", password: "password" };
-const STAFF = { email: "staff@qollab.com", password: "password" };
+const ADMIN = { email: "admin@supplysense.com", password: "password" };
+const STAFF = { email: "staff@supplysense.com", password: "password" };
 
 setup.beforeAll(() => {
   fs.mkdirSync(AUTH_DIR, { recursive: true });

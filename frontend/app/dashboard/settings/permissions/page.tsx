@@ -60,7 +60,7 @@ export default function PermissionsPage() {
             Permissions Catalogue
           </h1>
           <p className="text-base text-muted-foreground font-medium">
-            A granular audit of atomic capabilities available across the Qollab
+            A granular audit of atomic capabilities available across the SupplySense
             infrastructure.
           </p>
         </div>

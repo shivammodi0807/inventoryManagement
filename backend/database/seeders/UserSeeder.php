@@ -21,7 +21,7 @@ class UserSeeder extends Seeder
         // Seeded fixture users skip email verification so they can log in
         // immediately after `php artisan migrate:fresh --seed`.
         User::firstOrCreate(
-            ['email' => 'admin@qollab.com'],
+            ['email' => 'admin@supplysense.com'],
             [
                 'full_name' => 'System administrator',
                 'password' => Hash::make('password'),
@@ -33,7 +33,7 @@ class UserSeeder extends Seeder
 
         if ($managerRole) {
             User::firstOrCreate(
-                ['email' => 'manager@qollab.com'],
+                ['email' => 'manager@supplysense.com'],
                 [
                     'full_name' => 'Demo manager',
                     'password' => Hash::make('password'),
@@ -46,7 +46,7 @@ class UserSeeder extends Seeder
 
         if ($staffRole) {
             User::firstOrCreate(
-                ['email' => 'staff@qollab.com'],
+                ['email' => 'staff@supplysense.com'],
                 [
                     'full_name' => 'Demo staff',
                     'password' => Hash::make('password'),

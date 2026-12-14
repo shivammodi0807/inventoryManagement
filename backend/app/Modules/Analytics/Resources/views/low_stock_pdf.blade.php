@@ -31,7 +31,7 @@
                     <div style="color: #ef4444; font-weight: 600; margin-top: 5px;">Procurement Alert</div>
                 </td>
                 <td class="meta">
-                    <strong>Qollab Inventory Management</strong><br>
+                    <strong>SupplySense Inventory Management</strong><br>
                     Generated: {{ $generatedAt }}<br>
                     Reference: #STK-{{ date('Ymd-Hi') }}
                 </td>
@@ -92,7 +92,7 @@
 
         <div class="footer">
             Confidential - Procurement Planning Use Only<br>
-            &copy; {{ date('Y') }} Qollab Systems. All rights reserved.
+            &copy; {{ date('Y') }} SupplySense Systems. All rights reserved.
         </div>
     </div>
 </body>

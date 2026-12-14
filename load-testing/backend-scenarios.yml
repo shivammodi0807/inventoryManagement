@@ -38,7 +38,7 @@ scenarios:
           headers:
             X-XSRF-TOKEN: "{{ xsrfToken }}"
           json:
-            email: "admin@qollab.com"
+            email: "admin@supplysense.com"
             password: "password"
       - get:
           url: "/api/dashboard/stats"

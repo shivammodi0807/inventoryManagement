@@ -29,7 +29,7 @@
                     <div style="color: #10b981; font-weight: 600; margin-top: 5px;">Asset Health Report</div>
                 </td>
                 <td class="meta">
-                    <strong>Qollab Inventory Management</strong><br>
+                    <strong>SupplySense Inventory Management</strong><br>
                     Generated: {{ $generated_at }}<br>
                     Reference: #VAL-{{ date('Ymd-Hi') }}
                 </td>
@@ -78,7 +78,7 @@
 
         <div class="footer">
             Confidential - Internal Use Only<br>
-            &copy; {{ date('Y') }} Qollab Systems. All rights reserved.
+            &copy; {{ date('Y') }} SupplySense Systems. All rights reserved.
         </div>
     </div>
 </body>

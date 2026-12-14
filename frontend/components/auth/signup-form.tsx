@@ -112,7 +112,7 @@ export function SignupForm({
         <CardHeader className="text-center">
           <CardTitle className="text-xl">Create your account</CardTitle>
           <CardDescription>
-            Sign up for Qollab — it only takes a minute.
+            Sign up for SupplySense — it only takes a minute.
           </CardDescription>
         </CardHeader>
         <CardContent>

@@ -191,8 +191,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Sparkles className="size-5 fill-current" />
                 </div>
                 <div className="flex flex-col gap-0.5 leading-none">
-                  <span className="font-semibold text-lg tracking-tight">Qollab</span>
-                  <span className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Inventory Pro</span>
+                  <span className="font-semibold text-lg tracking-tight">SupplySense</span>
+                  <span className="text-[10px] text-muted-foreground font-medium whitespace-nowrap">Inventory and Demand Forecasting</span>
                 </div>
               </Link>
             </SidebarMenuButton>
