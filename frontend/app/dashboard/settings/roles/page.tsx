@@ -172,7 +172,7 @@ export default function RolesPage() {
                 <tr className="bg-secondary/30 border-b border-border/40">
                   <th className="py-4 px-6 text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground/70">Resource Target</th>
                   <th className="py-4 px-6 text-left text-xs font-semibold uppercase tracking-widest text-muted-foreground/70">Access Definition</th>
-                  <th className="py-4 px-6 text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground/70">Operation Key</th>
+                  <th className="py-4 px-6 text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground/70">Users</th>
                   <th className="py-4 px-6 text-right text-xs font-semibold uppercase tracking-widest text-muted-foreground/70">Management</th>
                 </tr>
               </thead>

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Notification\Notifications;
 
+use App\Modules\PurchaseOrder\Enums\PurchaseOrderStatus;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\BroadcastMessage;
@@ -34,7 +35,7 @@ class PurchaseOrderStatusNotification extends Notification implements ShouldQueu
         return [
             'type' => 'purchase_order_status',
             'title' => "Purchase Order {$this->orderNumber} updated",
-            'message' => "Status changed to {$this->status}.",
+            'message' => 'Status changed to '.(PurchaseOrderStatus::tryFrom($this->status)?->label() ?? $this->status).'.',
             'order_id' => $this->orderId,
             'order_number' => $this->orderNumber,
             'status' => $this->status,

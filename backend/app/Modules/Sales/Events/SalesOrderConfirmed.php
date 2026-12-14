@@ -12,7 +12,6 @@ class SalesOrderConfirmed
     /**
      * Create a new event instance.
      *
-     * @param  int  $orderId
      * @param  array<int, array{product_id:int, quantity:int}>  $items
      */
     public function __construct(

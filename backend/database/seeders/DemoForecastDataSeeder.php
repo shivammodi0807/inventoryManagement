@@ -12,7 +12,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Demo history for the forecasting features: ~180 days of sales for 20 products
- * and purchase orders from 4 suppliers with different delivery behaviour.
+ * and purchase orders from 4 suppliers with different delivery behaviour, plus
+ * 2 recently launched products with only 3 weeks of sales. Those are too new to
+ * train a model on (the ML service needs 30 days), so the forecast genuinely
+ * falls back to their sales average.
  *
  * Deterministic: a fixed random seed means the same quantities, customers and
  * lead times every run. Dates are anchored to "today" so the history always ends
@@ -55,7 +58,23 @@ class DemoForecastDataSeeder extends Seeder
         ['CH-GAME-RD', 'Gaming Chair Red', 'Chairs', 199, 120, 2, 0.40],
     ];
 
+    /** Days of sales for the recently launched products (fewer than the 30 needed to train). */
+    public const LAUNCH_DAYS = 21;
+
+    /**
+     * Recently launched products: [sku, name, category, unit price, cost price, base units/day, supplier index].
+     * Generated after everything else with their own random seed, so adding them
+     * does not change any of the data above.
+     */
+    private const NEW_PRODUCTS = [
+        ['EL-WATCH-PLS', 'Pulse Smartwatch', 'Electronics', 149, 90, 4, 3],
+        ['LT-DOCK-USBC', 'USB-C Docking Station', 'Laptops', 119, 70, 3, 1],
+    ];
+
     /** [name, city, country, mean lead time (days), spread (days)] */
+    /** Days of stock movements written to the inventory audit log (inventory_logs). */
+    private const LOG_DAYS = 30;
+
     private const SUPPLIERS = [
         ['Northwind Components', 'Pune', 'India', 5, 1],
         ['Harbor Freight Partners', 'Chennai', 'India', 9, 3],
@@ -88,9 +107,12 @@ class DemoForecastDataSeeder extends Seeder
         $this->seedPurchaseOrders($supplierIds, $products, $user->id, $start, $today);
         $this->seedStock($products, $warehouseId, $now);
 
+        $newProducts = $this->seedNewProducts($user->id, $unit->id, $supplierIds, $customerIds, $warehouseId, $today, $now);
+        $this->seedInventoryLogs($user->id, $today);
+
         $this->command?->info(sprintf(
-            'Demo forecast data: %d products, %d days of sales, %d suppliers.',
-            count($products), self::HISTORY_DAYS, count($supplierIds)
+            'Demo forecast data: %d products with %d days of sales, %d launched %d days ago, %d suppliers.',
+            count($products), self::HISTORY_DAYS, count($newProducts), self::LAUNCH_DAYS, count($supplierIds)
         ));
     }
 
@@ -302,6 +324,101 @@ class DemoForecastDataSeeder extends Seeder
     }
 
     /**
+     * Recently launched products: product, preferred supplier, LAUNCH_DAYS of sales
+     * (one order per product per day) and stock. Uses its own random seed so the
+     * rest of the demo data stays identical.
+     *
+     * @return int[] product ids
+     */
+    private function seedNewProducts(int $userId, int $unitId, array $suppliers, array $customerIds, int $warehouseId, CarbonImmutable $today, $now): array
+    {
+        mt_srand(self::SEED + 1);
+        $ids = [];
+        $orderSeq = 0;
+
+        foreach (self::NEW_PRODUCTS as [$sku, $name, $categoryName, $price, $cost, $base, $supplierIndex]) {
+            $product = Product::updateOrCreate(['sku' => $sku], [
+                'name' => $name,
+                'description' => "Demo product: {$name} (launched ".self::LAUNCH_DAYS.' days ago)',
+                'category_id' => Category::firstOrCreate(['name' => $categoryName])->id,
+                'unit_price' => $price,
+                'cost_price' => $cost,
+                'unit_id' => $unitId,
+                'reorder_point' => (int) ceil($base * 7),
+                'reorder_quantity' => (int) ceil($base * 30),
+                'lead_time_days' => 7,
+                'is_active' => true,
+                'user_id' => $userId,
+            ]);
+            $ids[] = $product->id;
+
+            $supplier = $suppliers[$supplierIndex];
+            DB::table('product_supplier')->updateOrInsert(
+                ['product_id' => $product->id, 'supplier_id' => $supplier['id']],
+                [
+                    'cost_price' => $cost,
+                    'est_delivery_days' => $supplier['mean'],
+                    'is_preferred' => true,
+                    'min_order_qty' => 1,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]
+            );
+
+            for ($daysAgo = self::LAUNCH_DAYS; $daysAgo >= 1; $daysAgo--) {
+                $date = $today->subDays($daysAgo);
+                $mean = $base * self::WEEKLY_PATTERN[$date->dayOfWeekIso];
+                $qty = (int) round($mean + $this->gaussian() * sqrt($mean) * 0.8);
+                if ($qty <= 0) {
+                    continue;
+                }
+
+                $total = $price * $qty;
+                $tax = round($total * 0.18, 2);
+                $createdAt = $date->setTime(mt_rand(9, 19), mt_rand(0, 59));
+                $orderId = DB::table('sales_orders')->insertGetId([
+                    'order_number' => sprintf('SO-DEMO-NEW-%04d', ++$orderSeq),
+                    'customer_id' => $customerIds[mt_rand(0, count($customerIds) - 1)],
+                    'user_id' => $userId,
+                    'status' => $daysAgo > 7 ? 'delivered' : ($daysAgo > 2 ? 'shipped' : 'confirmed'),
+                    'order_date' => $date->toDateString(),
+                    'total_amount' => $total,
+                    'discount_amount' => 0,
+                    'tax_amount' => $tax,
+                    'grand_total' => $total + $tax,
+                    'created_at' => $createdAt,
+                    'updated_at' => $createdAt,
+                ]);
+                DB::table('sales_order_items')->insert([
+                    'sales_order_id' => $orderId,
+                    'product_id' => $product->id,
+                    'warehouse_id' => $warehouseId,
+                    'quantity' => $qty,
+                    'unit_price' => $price,
+                    'subtotal' => $total,
+                    'created_at' => $createdAt,
+                    'updated_at' => $createdAt,
+                ]);
+            }
+
+            $stock = (int) round($base * mt_rand(10, 40));
+            DB::table('stock_levels')->updateOrInsert(
+                ['product_id' => $product->id, 'warehouse_id' => $warehouseId],
+                [
+                    'total_stock' => $stock,
+                    'stock_reserved' => 0,
+                    'current_stock' => $stock,
+                    'stock_verified_on' => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]
+            );
+        }
+
+        return $ids;
+    }
+
+    /**
      * Current stock between ~3 and ~60 days of demand, so the forecast page shows
      * a mix of critical, warning and healthy products.
      */
@@ -320,6 +437,63 @@ class DemoForecastDataSeeder extends Seeder
                     'updated_at' => $now,
                 ]
             );
+        }
+    }
+
+    /**
+     * Audit-log rows for the last LOG_DAYS days of sales and purchase-order receipts, as
+     * StockService writes them in normal use. Built from the orders already seeded and
+     * walked backwards from today's stock, so quantity_after of the newest row equals
+     * current stock. Uses no random numbers, so the rest of the demo data is unchanged.
+     */
+    private function seedInventoryLogs(int $userId, CarbonImmutable $today): void
+    {
+        $since = $today->subDays(self::LOG_DAYS);
+
+        $sales = DB::table('sales_order_items')
+            ->join('sales_orders', 'sales_orders.id', '=', 'sales_order_items.sales_order_id')
+            ->where('sales_orders.status', '!=', 'cancelled')
+            ->where('sales_orders.created_at', '>=', $since)
+            ->get(['sales_order_items.product_id', 'sales_order_items.quantity', 'sales_orders.order_number', 'sales_orders.created_at'])
+            ->map(fn ($r) => ['product_id' => $r->product_id, 'type' => 'sale', 'change' => -(int) $r->quantity,
+                'notes' => "Sales order {$r->order_number}", 'at' => $r->created_at]);
+
+        $receipts = DB::table('purchase_order_items')
+            ->join('purchase_orders', 'purchase_orders.id', '=', 'purchase_order_items.purchase_order_id')
+            ->where('purchase_orders.status', 'received')
+            ->where('purchase_orders.received_at', '>=', $since)
+            ->get(['purchase_order_items.product_id', 'purchase_order_items.qty_received', 'purchase_orders.order_number', 'purchase_orders.received_at'])
+            ->map(fn ($r) => ['product_id' => $r->product_id, 'type' => 'receipt', 'change' => (int) $r->qty_received,
+                'notes' => "Received purchase order {$r->order_number}", 'at' => $r->received_at]);
+
+        $stock = DB::table('stock_levels')->groupBy('product_id')
+            ->selectRaw('product_id, SUM(current_stock) as qty')->pluck('qty', 'product_id');
+
+        $rows = [];
+        foreach ($sales->concat($receipts)->sortByDesc('at')->groupBy('product_id') as $productId => $events) {
+            $after = (int) ($stock[$productId] ?? 0);
+            foreach ($events as $e) {
+                $before = $after - $e['change'];
+                if ($before < 0) {
+                    break; // seeded stock and history disagree further back; stop here
+                }
+                $rows[] = [
+                    'product_id' => $productId,
+                    'type' => $e['type'],
+                    'quantity_change' => $e['change'],
+                    'quantity_before' => $before,
+                    'quantity_after' => $after,
+                    'notes' => $e['notes'],
+                    'user_id' => $userId,
+                    'created_at' => $e['at'],
+                    'updated_at' => $e['at'],
+                ];
+                $after = $before;
+            }
+        }
+
+        foreach (array_chunk($rows, 500) as $chunk) {
+            DB::table('inventory_logs')->insert($chunk);
         }
     }
 

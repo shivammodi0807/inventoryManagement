@@ -56,6 +56,7 @@ export default function SupplierPerformancePage() {
       case 'excellent': return 'bg-emerald-50 text-emerald-700 border-emerald-200';
       case 'good': return 'bg-blue-50 text-blue-700 border-blue-200';
       case 'average': return 'bg-amber-50 text-amber-700 border-amber-200';
+      case 'no_data': return 'bg-secondary text-muted-foreground border-border';
       default: return 'bg-red-50 text-red-700 border-red-200';
     }
   };
@@ -96,8 +97,8 @@ export default function SupplierPerformancePage() {
             <CheckCircle className="h-4 w-4 text-emerald-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-semibold">{Math.round(suppliers.reduce((acc: number, s: SupplierPerformanceItem) => acc + s.fulfillment_rate, 0) / suppliers.length || 0)}%</div>
-            <Progress value={suppliers.reduce((acc: number, s: SupplierPerformanceItem) => acc + s.fulfillment_rate, 0) / suppliers.length || 0} className="h-2 mt-2" />
+            <div className="text-2xl font-semibold">{Math.round(summary.fulfillment_rate)}%</div>
+            <Progress value={summary.fulfillment_rate} className="h-2 mt-2" />
           </CardContent>
         </Card>
         <Card>
@@ -140,18 +141,22 @@ export default function SupplierPerformancePage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {suppliers.slice(0, 5).map((supplier: SupplierPerformanceItem) => (
+                {suppliers.map((supplier: SupplierPerformanceItem) => (
                   <TableRow key={supplier.id}>
                     <TableCell className="font-medium">{supplier.name}</TableCell>
                     <TableCell className="text-right">{supplier.total_orders}</TableCell>
                     <TableCell className="text-right">
-                      <span className={supplier.on_time_rate < 80 ? "text-red-600 font-medium" : ""}>
-                        {supplier.on_time_rate}%
-                      </span>
+                      {supplier.on_time_rate === null ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : (
+                        <span className={supplier.on_time_rate < 80 ? "text-red-600 font-medium" : ""}>
+                          {supplier.on_time_rate}%
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={getStatusColor(supplier.status)}>
-                        {supplier.status.toUpperCase()}
+                        {supplier.status.replace(/_/g, " ").toUpperCase()}
                       </Badge>
                     </TableCell>
                     <TableCell>

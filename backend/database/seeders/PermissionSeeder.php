@@ -25,6 +25,7 @@ class PermissionSeeder extends Seeder
             'warehouse',
             'notification',
             'report',
+            'sales', // customers, sales orders, invoices and payments
         ];
         $actions = ['view', 'create', 'edit', 'delete'];
 
@@ -32,7 +33,7 @@ class PermissionSeeder extends Seeder
             foreach ($actions as $action) {
                 Permission::firstOrCreate([
                     'action' => $action,
-                    'resource' => $resource
+                    'resource' => $resource,
                 ]);
             }
         }

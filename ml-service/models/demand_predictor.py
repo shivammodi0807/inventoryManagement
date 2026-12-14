@@ -1,6 +1,5 @@
 import os
 from datetime import date
-from typing import Optional
 
 import joblib
 import pandas as pd
@@ -17,7 +16,7 @@ def _model_path(product_id: int) -> str:
     return os.path.join(MODEL_DIR, f"demand_product_{product_id}.pkl")
 
 
-def preprocess_data(df: pd.DataFrame, end_date: Optional[date] = None) -> pd.DataFrame:
+def preprocess_data(df: pd.DataFrame, end_date: date | None = None) -> pd.DataFrame:
     """
     Fills in missing dates with 0 demand.
     Input df should have columns: 'ds' (date), 'y' (demand).
@@ -29,17 +28,17 @@ def preprocess_data(df: pd.DataFrame, end_date: Optional[date] = None) -> pd.Dat
         return df
 
     df = df.copy()
-    df['ds'] = pd.to_datetime(df['ds'])
-    df = df.groupby('ds', as_index=False)['y'].sum()
+    df["ds"] = pd.to_datetime(df["ds"])
+    df = df.groupby("ds", as_index=False)["y"].sum()
 
-    min_date = df['ds'].min()
-    max_date = df['ds'].max()
+    min_date = df["ds"].min()
+    max_date = df["ds"].max()
     if end_date is not None:
         max_date = max(max_date, pd.Timestamp(end_date))
-    all_dates = pd.date_range(start=min_date, end=max_date, freq='D')
+    all_dates = pd.date_range(start=min_date, end=max_date, freq="D")
 
-    df = df.set_index('ds').reindex(all_dates, fill_value=0)
-    df.index.name = 'ds'
+    df = df.set_index("ds").reindex(all_dates, fill_value=0)
+    df.index.name = "ds"
     return df.reset_index()
 
 
@@ -48,14 +47,14 @@ def build_model() -> Prophet:
         # 'auto' lets Prophet switch yearly seasonality on only when there are
         # 2+ years of history. Forcing it on with ~6 months of data makes the
         # model invent a yearly curve it has never seen.
-        yearly_seasonality='auto',
+        yearly_seasonality="auto",
         weekly_seasonality=True,
         daily_seasonality=False,
-        changepoint_prior_scale=0.05
+        changepoint_prior_scale=0.05,
     )
 
 
-def fit_model(df: pd.DataFrame, end_date: Optional[date] = None) -> Prophet:
+def fit_model(df: pd.DataFrame, end_date: date | None = None) -> Prophet:
     """Preprocesses and fits a Prophet model without saving it (also used by the backtest)."""
     df = preprocess_data(df, end_date)
 
@@ -69,7 +68,7 @@ def fit_model(df: pd.DataFrame, end_date: Optional[date] = None) -> Prophet:
     return model
 
 
-def train_prophet_model(product_id: int, df: pd.DataFrame, end_date: Optional[date] = None) -> dict:
+def train_prophet_model(product_id: int, df: pd.DataFrame, end_date: date | None = None) -> dict:
     """
     Trains a Prophet model for a specific product and saves it to disk.
     """
@@ -79,8 +78,8 @@ def train_prophet_model(product_id: int, df: pd.DataFrame, end_date: Optional[da
     history = model.history
     return {
         "training_days": int(len(history)),
-        "first_date": history['ds'].min().strftime("%Y-%m-%d"),
-        "last_date": history['ds'].max().strftime("%Y-%m-%d"),
+        "first_date": history["ds"].min().strftime("%Y-%m-%d"),
+        "last_date": history["ds"].max().strftime("%Y-%m-%d"),
     }
 
 
@@ -88,12 +87,14 @@ def forecast_to_rows(forecast: pd.DataFrame) -> list:
     """Converts Prophet output to rows; demand can never be negative."""
     results = []
     for _, row in forecast.iterrows():
-        results.append({
-            "date": row['ds'].strftime("%Y-%m-%d"),
-            "demand": max(0, int(round(row['yhat']))),
-            "lower": max(0, int(round(row['yhat_lower']))),
-            "upper": max(0, int(round(row['yhat_upper'])))
-        })
+        results.append(
+            {
+                "date": row["ds"].strftime("%Y-%m-%d"),
+                "demand": max(0, int(round(row["yhat"]))),
+                "lower": max(0, int(round(row["yhat_lower"]))),
+                "upper": max(0, int(round(row["yhat_upper"]))),
+            }
+        )
     return results
 
 

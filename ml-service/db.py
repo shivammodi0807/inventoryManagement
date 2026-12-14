@@ -17,7 +17,6 @@ local setup works without duplicating credentials.
 import os
 from datetime import date
 from pathlib import Path
-from typing import Optional
 
 import mysql.connector
 import pandas as pd
@@ -62,7 +61,7 @@ def _query(sql: str, params: tuple) -> list:
         conn.close()
 
 
-def load_daily_demand(product_id: int, before: Optional[date] = None) -> pd.DataFrame:
+def load_daily_demand(product_id: int, before: date | None = None) -> pd.DataFrame:
     """
     Daily units sold for one product, in Prophet's format: columns ds (date), y (units).
 
@@ -104,6 +103,11 @@ def load_products_with_sales() -> list:
         """,
         (),
     )
+
+
+def load_active_suppliers() -> list:
+    """[(supplier_id, name)] for every active supplier, as the Laravel training job uses."""
+    return _query("SELECT id, name FROM suppliers WHERE is_active = 1 ORDER BY id", ())
 
 
 def load_supplier_order_history(supplier_id: int) -> pd.DataFrame:

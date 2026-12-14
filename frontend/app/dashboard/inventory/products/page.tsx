@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Filter, Download, Trash2, Package, Truck, Sparkles, SlidersHorizontal, ChevronLeft, ChevronRight, AlertTriangle, Boxes, BarChart3 } from "lucide-react";
+import { Plus, Search, Filter, Download, Trash2, Package, Truck, Sparkles, SlidersHorizontal, AlertTriangle, Boxes, BarChart3 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -209,7 +209,7 @@ export default function ProductsPage() {
             <h3 className="text-3xl font-semibold tabular-nums text-amber-600">
               {(stats?.low ?? 0) + (stats?.critical ?? 0)}
             </h3>
-            <p className="text-[10px] text-muted-foreground font-semibold italic uppercase tracking-tighter">Requires Reorder</p>
+            <p className="text-[10px] text-muted-foreground font-semibold italic uppercase tracking-tighter">At or near reorder point</p>
           </div>
           <div className="h-12 w-12 rounded-2xl bg-amber-500/5 flex items-center justify-center text-amber-500 group-hover:scale-110 transition-transform border border-amber-500/10">
             <SlidersHorizontal className="h-6 w-6" />
@@ -233,7 +233,7 @@ export default function ProductsPage() {
           <div className="space-y-1">
             <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Out of Stock</p>
             <h3 className="text-3xl font-semibold tabular-nums text-rose-600">
-              {stats?.critical ?? 0}
+              {stats?.out_of_stock ?? 0}
             </h3>
             <p className="text-[10px] text-rose-500 font-semibold uppercase tracking-tighter animate-pulse">Critical Shortage</p>
           </div>

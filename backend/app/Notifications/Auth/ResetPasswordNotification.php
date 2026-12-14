@@ -10,9 +10,7 @@ class ResetPasswordNotification extends Notification
 {
     use Queueable;
 
-    public function __construct(public string $token)
-    {
-    }
+    public function __construct(public string $token) {}
 
     public function via(object $notifiable): array
     {
@@ -31,7 +29,7 @@ class ResetPasswordNotification extends Notification
 
         $expireMinutes = config('auth.passwords.users.expire', 60);
 
-        return (new MailMessage())
+        return (new MailMessage)
             ->subject('Reset Your Qollab Password')
             ->line('You are receiving this email because we received a password reset request for your account.')
             ->action('Reset Password', $url)

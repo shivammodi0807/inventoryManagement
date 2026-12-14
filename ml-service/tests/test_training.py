@@ -1,8 +1,8 @@
 import os
 
 import pytest
-
 from conftest import make_orders, make_sales
+
 from models.demand_predictor import train_prophet_model
 from models.lead_time_predictor import predict_lead_time, train_lead_time_model
 

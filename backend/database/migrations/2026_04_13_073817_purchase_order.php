@@ -32,7 +32,7 @@ return new class extends Migration
             $table->bigIncrements('id');
             $table->foreignId('purchase_order_id')->constrained()->cascadeOnDelete();
             $table->foreignId('product_id')->constrained();
-            $table->unsignedInteger("qty_ordered");
+            $table->unsignedInteger('qty_ordered');
             $table->unsignedInteger('qty_received')->default(0);
             $table->decimal('cost_price', 12, 2);
             $table->timestamps();
@@ -45,6 +45,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('purchase_order_items');
-        Schema::dropIfExists("purchase_orders");
+        Schema::dropIfExists('purchase_orders');
     }
 };

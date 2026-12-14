@@ -20,12 +20,12 @@ class DeductSalesOrderStock
                 $this->stockService->adjustStock(
                     productId: (int) $item['product_id'],
                     warehouseId: (int) $item['warehouse_id'],
-                    quantity: - (int) $item['quantity'], // Negative for sales deduction
+                    quantity: -(int) $item['quantity'], // Negative for sales deduction
                     type: 'sale',
                     notes: "Sales Order #{$event->orderId} confirmed",
                 );
             } catch (\Exception $e) {
-                Log::error("Failed to deduct stock for Sales Order #{$event->orderId}: " . $e->getMessage());
+                Log::error("Failed to deduct stock for Sales Order #{$event->orderId}: ".$e->getMessage());
                 // Re-throwing allows the database transaction in SalesOrderService to roll back
                 throw $e;
             }

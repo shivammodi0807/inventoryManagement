@@ -11,11 +11,10 @@ class CategoryService
     /**
      * Get all categories with optional filtering and sorting.
      *
-     * @param array $filters Optional filters (name, parent_id)
-     * @param string $sortBy Column to sort by (default: name)
-     * @param string $sortOrder Sort order (asc, desc)
-     * @param int $perPage Number of items per page
-     * @return LengthAwarePaginator
+     * @param  array  $filters  Optional filters (name, parent_id)
+     * @param  string  $sortBy  Column to sort by (default: name)
+     * @param  string  $sortOrder  Sort order (asc, desc)
+     * @param  int  $perPage  Number of items per page
      */
     public function getCategories(
         array $filters = [],
@@ -26,7 +25,7 @@ class CategoryService
         $query = Category::withCount('children', 'products');
 
         // Apply name filter
-        if (!empty($filters['name'])) {
+        if (! empty($filters['name'])) {
             $query->where('name', 'like', "%{$filters['name']}%");
         }
 
@@ -46,8 +45,7 @@ class CategoryService
     /**
      * Get a single category by ID with relationships.
      *
-     * @param int $id Category ID
-     * @return Category|null
+     * @param  int  $id  Category ID
      */
     public function getCategory(int $id): ?Category
     {
@@ -58,8 +56,6 @@ class CategoryService
 
     /**
      * Get category hierarchy as tree structure.
-     *
-     * @return Collection
      */
     public function getCategoryTree(): Collection
     {
@@ -73,8 +69,7 @@ class CategoryService
     /**
      * Create a new category.
      *
-     * @param array $data Category data
-     * @return Category
+     * @param  array  $data  Category data
      */
     public function createCategory(array $data): Category
     {
@@ -88,15 +83,14 @@ class CategoryService
     /**
      * Update a category.
      *
-     * @param int $id Category ID
-     * @param array $data Updated data
-     * @return Category|null
+     * @param  int  $id  Category ID
+     * @param  array  $data  Updated data
      */
     public function updateCategory(int $id, array $data): ?Category
     {
         $category = Category::find($id);
 
-        if (!$category) {
+        if (! $category) {
             return null;
         }
 
@@ -112,14 +106,13 @@ class CategoryService
     /**
      * Delete a category and orphan its products.
      *
-     * @param int $id Category ID
-     * @return bool
+     * @param  int  $id  Category ID
      */
     public function deleteCategory(int $id): bool
     {
         $category = Category::find($id);
 
-        if (!$category) {
+        if (! $category) {
             return false;
         }
 
@@ -133,8 +126,7 @@ class CategoryService
     /**
      * Check if a category has child categories.
      *
-     * @param int $id Category ID
-     * @return bool
+     * @param  int  $id  Category ID
      */
     public function hasChildren(int $id): bool
     {
@@ -144,9 +136,8 @@ class CategoryService
     /**
      * Move a category to a new parent.
      *
-     * @param int $id Category ID
-     * @param int|null $newParentId New parent ID or null for root
-     * @return bool
+     * @param  int  $id  Category ID
+     * @param  int|null  $newParentId  New parent ID or null for root
      */
     public function moveCategory(int $id, ?int $newParentId): bool
     {
@@ -161,9 +152,8 @@ class CategoryService
     /**
      * Check if $checkId is a descendant of $ancestorId.
      *
-     * @param int $checkId Category ID to check
-     * @param int $ancestorId Potential ancestor ID
-     * @return bool
+     * @param  int  $checkId  Category ID to check
+     * @param  int  $ancestorId  Potential ancestor ID
      */
     private function isCategoryDescendantOf(int $checkId, int $ancestorId): bool
     {

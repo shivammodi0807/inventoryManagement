@@ -97,11 +97,11 @@ export default function InventoryForecastPage() {
 
   const getStatusLabel = (status: string) => {
     switch (status) {
-      case 'critical': return 'Critical (< 7 Days)';
-      case 'warning': return 'Imminent (< 14 Days)';
-      case 'low': return 'Low (< 30 Days)';
-      case 'out_of_stock': return 'Stock Depleted';
-      default: return 'Optimal Runway';
+      case 'critical': return 'At reorder point';
+      case 'warning': return 'Near reorder point';
+      case 'low': return 'Runs out < 30 days';
+      case 'out_of_stock': return 'Out of stock';
+      default: return 'Healthy';
     }
   };
 
@@ -144,7 +144,7 @@ export default function InventoryForecastPage() {
           criticalCount > 0 ? "bg-destructive/5" : ""
         )}>
           <CardHeader className="pb-3">
-            <CardTitle className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Risk Vector: Critical</CardTitle>
+            <CardTitle className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">At Reorder Point</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-end justify-between">
@@ -152,7 +152,7 @@ export default function InventoryForecastPage() {
                 <div className={cn("text-3xl font-semibold tabular-nums", criticalCount > 0 ? "text-destructive" : "text-foreground")}>
                   {criticalCount}
                 </div>
-                <p className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-widest mt-1">Depletion &lt; 7 Days</p>
+                <p className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-widest mt-1">Stock at or below reorder point</p>
               </div>
               <div className={cn(
                 "p-2.5 rounded-xl border transition-all duration-500 group-hover:scale-110 group-hover:rotate-6",
@@ -166,13 +166,13 @@ export default function InventoryForecastPage() {
 
         <Card className="premium-card border-none shadow-premium relative overflow-hidden group hover:scale-[1.02] transition-all duration-300">
           <CardHeader className="pb-3">
-            <CardTitle className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Imminent Depletion</CardTitle>
+            <CardTitle className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Near Reorder Point</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-end justify-between">
               <div>
                 <div className="text-3xl font-semibold text-foreground tabular-nums">{warningCount}</div>
-                <p className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-widest mt-1">Depletion &lt; 14 Days</p>
+                <p className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-widest mt-1">Within 1.5&times; the reorder point</p>
               </div>
               <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 transition-all duration-500 group-hover:scale-110 group-hover:rotate-6">
                 <Clock className="size-5" />
@@ -321,22 +321,22 @@ export default function InventoryForecastPage() {
                                 <AreaChart data={product.chart_data}>
                                   <defs>
                                     <linearGradient id="colorDemand" x1="0" y1="0" x2="0" y2="1">
-                                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.1} />
-                                      <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                                      <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.1} />
+                                      <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
                                     </linearGradient>
                                   </defs>
-                                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.4} />
+                                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
                                   <XAxis
                                     dataKey="date"
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10, fontWeight: 600 }}
+                                    tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontWeight: 600 }}
                                     dy={10}
                                   />
                                   <YAxis
                                     axisLine={false}
                                     tickLine={false}
-                                    tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10, fontWeight: 600 }}
+                                    tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontWeight: 600 }}
                                   />
                                   <RechartsTooltip
                                     content={({ active, payload, label }) => {
@@ -352,9 +352,9 @@ export default function InventoryForecastPage() {
                                       return null;
                                     }}
                                   />
-                                  <Area type="monotone" dataKey="upper" stackId="1" stroke="none" fill="hsl(var(--primary))" fillOpacity={0.05} name="Upper" />
-                                  <Area type="monotone" dataKey="lower" stackId="2" stroke="none" fill="hsl(var(--primary))" fillOpacity={0.05} name="Lower" />
-                                  <Line type="monotone" dataKey="demand" stroke="hsl(var(--primary))" strokeWidth={3} dot={false} name="Predicted" />
+                                  <Area type="monotone" dataKey="upper" stackId="1" stroke="none" fill="var(--primary)" fillOpacity={0.05} name="Upper" />
+                                  <Area type="monotone" dataKey="lower" stackId="2" stroke="none" fill="var(--primary)" fillOpacity={0.05} name="Lower" />
+                                  <Line type="monotone" dataKey="demand" stroke="var(--primary)" strokeWidth={3} dot={false} name="Predicted" />
                                   <Area type="monotone" dataKey="demand" stroke="none" fill="url(#colorDemand)" />
                                 </AreaChart>
                               </ResponsiveContainer>

@@ -45,6 +45,22 @@ export default defineConfig({
       dependencies: ["setup"],
       use: { ...devices["Desktop Chrome"], storageState: STAFF_STATE },
     },
+    {
+      // README screenshots; skipped unless SCREENSHOTS=1 (see e2e/screenshots.spec.ts).
+      name: "screenshots",
+      testMatch: /screenshots\.spec\.ts/,
+      dependencies: ["setup"],
+      use: {
+        ...devices["Desktop Chrome"],
+        storageState: ADMIN_STATE,
+        viewport: { width: 1440, height: 900 },
+        deviceScaleFactor: 2,
+        colorScheme: "dark",
+        // Full Chromium (new headless mode) has the built-in PDF viewer needed for the
+        // invoice screenshot; the default headless shell only downloads PDFs.
+        channel: "chromium",
+      },
+    },
   ],
 
   webServer: process.env.E2E_NO_WEBSERVER

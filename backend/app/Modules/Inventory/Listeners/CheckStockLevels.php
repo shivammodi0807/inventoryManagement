@@ -12,7 +12,9 @@ class CheckStockLevels
     /**
      * Handle the event: if a product's total available stock is at or below
      * its reorder point, fire a LowStockDetected event; if it exceeds the
-     * overstock threshold (reorder_point * 3), fire an OverstockDetected event.
+     * overstock threshold (reorder_point * 3), fire an OverstockDetected event,
+     * once: only for the change that takes stock across the threshold. Further
+     * receipts while already overstocked, and removals, raise no new alert.
      */
     public function handle(StockChanged $event): void
     {
@@ -37,7 +39,10 @@ class CheckStockLevels
 
         $threshold = $reorderPoint * 3;
 
-        if ($reorderPoint > 0 && $totalAvailable > $threshold) {
+        $totalBefore = $totalAvailable - ($event->quantityAfter - $event->quantityBefore);
+        $crossedThreshold = $totalBefore <= $threshold && $totalAvailable > $threshold;
+
+        if ($reorderPoint > 0 && $crossedThreshold) {
             event(new OverstockDetected(
                 productId: $product->id,
                 currentStock: $totalAvailable,

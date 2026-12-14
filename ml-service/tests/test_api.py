@@ -2,11 +2,11 @@ from datetime import date, timedelta
 
 import pandas as pd
 import pytest
+from conftest import make_sales
 from fastapi.testclient import TestClient
 
 import db
 import main
-from conftest import make_sales
 
 client = TestClient(main.app)
 
@@ -14,8 +14,10 @@ client = TestClient(main.app)
 @pytest.fixture
 def sales_in_db(monkeypatch):
     """Replace the MySQL query with in-memory sales data."""
+
     def use(df: pd.DataFrame):
         monkeypatch.setattr(db, "load_daily_demand", lambda product_id, before=None: df)
+
     return use
 
 

@@ -1,6 +1,9 @@
 docs
 docs.zip
 
+# --- Production compose settings (secrets; see .env.prod.example) ---
+/.env
+
 # --- IDE and OS files ---
 .vscode/
 .idea/

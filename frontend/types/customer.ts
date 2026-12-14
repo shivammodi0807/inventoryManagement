@@ -21,4 +21,6 @@ export interface CustomersResponse {
   total: number;
   current_page: number;
   last_page: number;
+  active_total: number;
+  inactive_total: number;
 }

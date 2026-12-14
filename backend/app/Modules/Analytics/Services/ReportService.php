@@ -6,8 +6,8 @@ use App\Models\Inventory\Product;
 use App\Models\Sales\SalesOrder;
 use App\Models\Supplier\Supplier;
 use App\Modules\PurchaseOrder\Enums\PurchaseOrderStatus;
-use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class ReportService
 {
@@ -39,7 +39,7 @@ class ReportService
         return [
             'breakdown' => $valuation,
             'totals' => $totals,
-            'generated_at' => now()->toDateTimeString()
+            'generated_at' => now()->toDateTimeString(),
         ];
     }
 
@@ -53,7 +53,7 @@ class ReportService
             $endDate = Carbon::parse($to)->endOfDay();
             $period = 'custom';
         } else {
-            $startDate = match($period) {
+            $startDate = match ($period) {
                 'week' => now()->startOfWeek(),
                 'year' => now()->startOfYear(),
                 default => now()->startOfMonth(),
@@ -98,7 +98,7 @@ class ReportService
                 'total_revenue' => $sales->sum('revenue'),
                 'total_orders' => $sales->sum('order_count'),
                 'avg_order_value' => $sales->sum('order_count') > 0 ? $sales->sum('revenue') / $sales->sum('order_count') : 0,
-            ]
+            ],
         ];
     }
 
@@ -109,23 +109,25 @@ class ReportService
     {
         // Fetch AI Forecasts
         $forecasts = $this->getInventoryForecast();
-        
+
         // Filter for low stock statuses
         $lowStockItems = array_values(array_filter($forecasts, function ($item) {
             return in_array($item['status'], ['out_of_stock', 'critical', 'warning', 'low']);
         }));
-        
+
         $productIds = array_column($lowStockItems, 'id');
-        
-        if (empty($productIds)) return [];
-        
+
+        if (empty($productIds)) {
+            return [];
+        }
+
         // Fetch Supplier details for these products
         $supplierData = DB::table('product_supplier')
             ->join('suppliers', 'product_supplier.supplier_id', '=', 'suppliers.id')
             ->whereIn('product_supplier.product_id', $productIds)
             ->where('product_supplier.is_preferred', true)
             ->pluck('suppliers.name', 'product_supplier.product_id');
-            
+
         // Map data back
         return array_map(function ($item) use ($supplierData) {
             return [
@@ -133,14 +135,14 @@ class ReportService
                 'name' => $item['name'],
                 'sku' => $item['sku'],
                 // Display the dynamic AI reorder point if available
-                'reorder_point' => $item['ai_reorder_point'] ?? 0, 
+                'reorder_point' => $item['ai_reorder_point'] ?? 0,
                 // Suggest order quantity (e.g., 30 days of demand)
                 'reorder_quantity' => $item['predicted_demand_30d'] ?: 50,
                 'forecast_method' => $item['forecast_method'],
                 'total_stock' => $item['current_stock'],
                 'preferred_supplier' => $supplierData[$item['id']] ?? 'Unknown',
                 'status' => $item['status'],
-                'days_remaining' => $item['days_remaining']
+                'days_remaining' => $item['days_remaining'],
             ];
         }, $lowStockItems);
     }
@@ -157,7 +159,7 @@ class ReportService
         if ($from && $to) {
             $query->whereBetween('inventory_logs.created_at', [
                 Carbon::parse($from)->startOfDay(),
-                Carbon::parse($to)->endOfDay()
+                Carbon::parse($to)->endOfDay(),
             ]);
         }
 
@@ -179,7 +181,6 @@ class ReportService
         return $query->get()->toArray();
     }
 
-
     /**
      * AI predictions older than this are ignored. The training job runs nightly,
      * so 48 hours allows one missed run before falling back to the sales average.
@@ -187,7 +188,13 @@ class ReportService
     public const AI_PREDICTION_MAX_AGE_HOURS = 48;
 
     public const METHOD_AI = 'ai_model';
+
     public const METHOD_SALES_AVERAGE = 'sales_average';
+
+    /** Used when the preferred supplier has no lead-time prediction. */
+    public const DEFAULT_LEAD_TIME_DAYS = 7.0;
+
+    public const DEFAULT_LEAD_TIME_STD_DEV_DAYS = 2.0;
 
     /**
      * Get inventory forecast integrating ML Predictions from Prophet model.
@@ -201,19 +208,25 @@ class ReportService
         $lookbackDays = 30;
         $startDate = now()->subDays($lookbackDays)->toDateString();
 
-        // 1. Calculate Daily Sales Velocity per product (Historical 30d)
+        // 1. Average daily sales per product over the 30 complete days before today
+        //    (the same window as σd below; today's partial sales would pull the average down)
         $velocity = DB::table('sales_order_items')
             ->join('sales_orders', 'sales_order_items.sales_order_id', '=', 'sales_orders.id')
             ->where('sales_orders.status', '!=', 'cancelled')
+            ->whereNull('sales_orders.deleted_at')
             ->where('sales_orders.order_date', '>=', $startDate)
+            ->where('sales_orders.order_date', '<', now()->toDateString())
             ->select(
                 'sales_order_items.product_id',
                 DB::raw("SUM(sales_order_items.quantity) / {$lookbackDays} as daily_velocity"),
-                DB::raw("SUM(sales_order_items.quantity) as total_sold")
+                DB::raw('SUM(sales_order_items.quantity) as total_sold')
             )
             ->groupBy('sales_order_items.product_id')
             ->get()
             ->keyBy('product_id');
+
+        // 1b. Day-to-day variation of demand (σd) over the 30 complete days before today
+        $demandStdDevs = $this->dailyDemandStdDevs($startDate, $lookbackDays);
 
         // 2. Get recent AI Predictions for the next 30 days
         $aiPredictions = DB::table('predictions')
@@ -228,13 +241,13 @@ class ReportService
         // 3. Get current stock levels and supplier lead times
         $products = DB::table('products')
             ->leftJoin('stock_levels', 'products.id', '=', 'stock_levels.product_id')
-            ->leftJoin('product_supplier', function($join) {
+            ->leftJoin('product_supplier', function ($join) {
                 $join->on('products.id', '=', 'product_supplier.product_id')
-                     ->where('product_supplier.is_preferred', true);
+                    ->where('product_supplier.is_preferred', true);
             })
-            ->leftJoin('predictions as lead_time_predictions', function($join) {
+            ->leftJoin('predictions as lead_time_predictions', function ($join) {
                 $join->on('product_supplier.supplier_id', '=', 'lead_time_predictions.supplier_id')
-                     ->where('lead_time_predictions.type', 'lead_time');
+                    ->where('lead_time_predictions.type', 'lead_time');
             })
             ->select(
                 'products.id',
@@ -249,11 +262,11 @@ class ReportService
             ->get();
 
         // 4. Map forecasting data
-        $forecast = $products->map(function ($product) use ($velocity, $aiPredictions) {
+        $forecast = $products->map(function ($product) use ($velocity, $aiPredictions, $demandStdDevs) {
             $productVelocity = $velocity->get($product->id);
-            $dailyVelocity = $productVelocity ? (float)$productVelocity->daily_velocity : 0;
-            $stock = (int)$product->total_stock;
-            
+            $dailyVelocity = $productVelocity ? (float) $productVelocity->daily_velocity : 0;
+            $stock = (int) $product->total_stock;
+
             // Use the AI forecast when this product has recent predictions,
             // otherwise fall back to the 30-day sales average (sales velocity).
             $productPredictions = $aiPredictions->get($product->id, collect());
@@ -262,24 +275,24 @@ class ReportService
             $aiAvgDailyDemand = $usesAi ? $productPredictions->avg('predicted_value') : 0.0;
 
             $effectiveDailyDemand = $usesAi ? (float) $aiAvgDailyDemand : $dailyVelocity;
-            $daysRemaining = $effectiveDailyDemand > 0 ? (int)floor($stock / $effectiveDailyDemand) : 999;
+            $daysRemaining = $effectiveDailyDemand > 0 ? (int) floor($stock / $effectiveDailyDemand) : 999;
 
-            // Calculate dynamic safety stock using the 95% service level formula
-            // Safety Stock = Z (1.65) * stdDev(LT) * SQRT(AvgDemand)
-            $stdDevLt = $product->ai_lead_time_std_dev !== null ? (float)$product->ai_lead_time_std_dev : 2.0; // fallback 2 days
-            $aiSafetyStock = (int) round(1.65 * $stdDevLt * sqrt($effectiveDailyDemand));
-            
+            // Safety stock for variable demand and variable lead time (see SafetyStockCalculator)
+            $demandStdDev = $demandStdDevs[$product->id] ?? 0.0;
+            $expectedLt = $product->ai_lead_time ? (float) $product->ai_lead_time : self::DEFAULT_LEAD_TIME_DAYS;
+            $stdDevLt = $product->ai_lead_time_std_dev !== null ? (float) $product->ai_lead_time_std_dev : self::DEFAULT_LEAD_TIME_STD_DEV_DAYS;
+            $aiSafetyStock = SafetyStockCalculator::calculate($effectiveDailyDemand, $demandStdDev, $expectedLt, $stdDevLt);
+
             // Reorder point is expected lead time demand + safety stock
-            $expectedLt = $product->ai_lead_time ? (float)$product->ai_lead_time : 7.0; // fallback 7 days
             $aiReorderPoint = (int) round(($expectedLt * $effectiveDailyDemand) + $aiSafetyStock);
-            
+
             return [
                 'id' => $product->id,
                 'name' => $product->name,
                 'sku' => $product->sku,
                 'current_stock' => $stock,
                 'daily_velocity' => round($dailyVelocity, 2),
-                'total_sold_30d' => $productVelocity ? (int)$productVelocity->total_sold : 0,
+                'total_sold_30d' => $productVelocity ? (int) $productVelocity->total_sold : 0,
                 'days_remaining' => $daysRemaining,
                 'estimated_stock_out' => $daysRemaining < 999 ? now()->addDays($daysRemaining)->toDateString() : 'N/A',
                 'status' => $this->getForecastStatus($daysRemaining, $stock, $aiReorderPoint),
@@ -289,15 +302,22 @@ class ReportService
                 // AI Fields
                 'ai_predicted_demand_30d' => round($aiPredictedDemand30d),
                 'ai_safety_stock' => $aiSafetyStock,
+                // The inputs of the safety stock formula, so the number can be explained
+                'safety_stock_inputs' => [
+                    'avg_daily_demand' => round($effectiveDailyDemand, 4),
+                    'demand_std_dev' => round($demandStdDev, 4),
+                    'lead_time_days' => round($expectedLt, 4),
+                    'lead_time_std_dev_days' => round($stdDevLt, 4),
+                ],
                 'ai_reorder_point' => $aiReorderPoint,
-                'chart_data' => $productPredictions->map(function($p) {
+                'chart_data' => $productPredictions->map(function ($p) {
                     return [
                         'date' => $p->target_date,
                         'demand' => $p->predicted_value,
                         'lower' => $p->confidence_lower,
-                        'upper' => $p->confidence_upper
+                        'upper' => $p->confidence_upper,
                     ];
-                })->values()->toArray()
+                })->values()->toArray(),
             ];
         })->sortBy('days_remaining')->values()->toArray();
 
@@ -305,45 +325,95 @@ class ReportService
     }
 
     /**
+     * Sample standard deviation of units sold per day, per product, over the
+     * $days complete days starting at $startDate (today excluded, it isn't over).
+     * Days without sales count as 0. Cancelled and deleted orders are ignored.
+     *
+     * @return array<int, float> product id => σd
+     */
+    private function dailyDemandStdDevs(string $startDate, int $days): array
+    {
+        $rows = DB::table('sales_order_items')
+            ->join('sales_orders', 'sales_order_items.sales_order_id', '=', 'sales_orders.id')
+            ->where('sales_orders.status', '!=', 'cancelled')
+            ->whereNull('sales_orders.deleted_at')
+            ->where('sales_orders.order_date', '>=', $startDate)
+            ->where('sales_orders.order_date', '<', now()->toDateString())
+            ->select(
+                'sales_order_items.product_id',
+                DB::raw('SUM(sales_order_items.quantity) as units')
+            )
+            ->groupBy('sales_order_items.product_id', 'sales_orders.order_date')
+            ->get()
+            ->groupBy('product_id');
+
+        $stdDevs = [];
+        foreach ($rows as $productId => $salesDays) {
+            // Days with sales; the remaining days of the window had 0 sales.
+            $values = array_pad($salesDays->pluck('units')->map(fn ($u) => (float) $u)->all(), $days, 0.0);
+            $mean = array_sum($values) / $days;
+            $sumSquares = array_sum(array_map(fn ($v) => ($v - $mean) ** 2, $values));
+            $stdDevs[(int) $productId] = sqrt($sumSquares / ($days - 1));
+        }
+
+        return $stdDevs;
+    }
+
+    /**
      * Determine forecast status based on AI dynamic thresholds.
      */
     private function getForecastStatus(int $days, int $stock, int $reorderPoint): string
     {
-        if ($stock <= 0) return 'out_of_stock';
-        if ($stock <= $reorderPoint) return 'critical'; // Hit AI Reorder Point + Safety Stock
-        if ($stock <= $reorderPoint * 1.5) return 'warning';
-        if ($days <= 30) return 'low';
+        if ($stock <= 0) {
+            return 'out_of_stock';
+        }
+        if ($stock <= $reorderPoint) {
+            return 'critical';
+        } // Hit AI Reorder Point + Safety Stock
+        if ($stock <= $reorderPoint * 1.5) {
+            return 'warning';
+        }
+        if ($days <= 30) {
+            return 'low';
+        }
+
         return 'healthy';
     }
 
     public function getSupplierPerformance(): array
     {
-        $suppliers = Supplier::with(['purchaseOrders' => function($query) {
+        $suppliers = Supplier::with(['purchaseOrders' => function ($query) {
             $query->where('status', PurchaseOrderStatus::Received->value)
-                  ->with('items');
+                ->with('items');
         }])->get();
 
         $suppliersData = $suppliers->map(function ($supplier) {
             $receivedOrders = $supplier->purchaseOrders;
             $totalOrders = $receivedOrders->count();
 
+            // No received orders yet: there is nothing to measure, so report no
+            // figures instead of a perfect score.
             if ($totalOrders === 0) {
                 return [
                     'id' => $supplier->id,
                     'name' => $supplier->name,
-                    'on_time_rate' => 100,
-                    'fulfillment_rate' => 100,
-                    'avg_lead_time' => 0,
+                    'on_time_rate' => null,
+                    'fulfillment_rate' => null,
+                    'avg_lead_time' => null,
                     'total_orders' => 0,
                     'total_spend' => 0,
-                    'rating' => (float)$supplier->rating ?: 5.0,
-                    'status' => 'excellent'
+                    'rating' => null,
+                    'status' => 'no_data',
                 ];
             }
 
             $onTimeOrders = $receivedOrders->filter(function ($order) {
-                if (!$order->exp_delivery) return true;
-                return $order->updated_at->lte($order->exp_delivery);
+                if (! $order->exp_delivery) {
+                    return true;
+                }
+
+                // Delivered on or before the expected date (received_at is set when fully received)
+                return $order->received_at && $order->received_at->copy()->startOfDay()->lte($order->exp_delivery);
             })->count();
 
             $totalOrdered = 0;
@@ -354,8 +424,10 @@ class ReportService
             foreach ($receivedOrders as $order) {
                 $totalOrdered += $order->items->sum('qty_ordered');
                 $totalReceived += $order->items->sum('qty_received');
-                $totalLeadTime += $order->created_at->diffInDays($order->updated_at);
-                $totalSpend += (float)$order->total_amount;
+                // Lead time: from the order date to the actual delivery
+                $orderedOn = $order->order_date ?? $order->created_at;
+                $totalLeadTime += $order->received_at ? $orderedOn->copy()->startOfDay()->diffInDays($order->received_at->copy()->startOfDay()) : 0;
+                $totalSpend += (float) $order->total_amount;
             }
 
             $onTimeRate = ($onTimeOrders / $totalOrders) * 100;
@@ -370,31 +442,42 @@ class ReportService
                 'avg_lead_time' => round($avgLeadTime, 1),
                 'total_orders' => $totalOrders,
                 'total_spend' => round($totalSpend, 2),
-                'rating' => round(($onTimeRate + $fulfillmentRate) / 20, 1), // 0-10 scale
-                'status' => $this->getSupplierPerformanceStatus($onTimeRate, $fulfillmentRate)
+                // Average of the two rates, on a 0-5 scale.
+                'rating' => round(($onTimeRate + $fulfillmentRate) / 40, 1),
+                'status' => $this->getSupplierPerformanceStatus($onTimeRate, $fulfillmentRate),
             ];
         });
 
-        $topPerformers = $suppliersData->sortByDesc('rating')->take(5)->values();
+        // Averages and rankings only use suppliers that have received orders.
+        $measured = $suppliersData->where('total_orders', '>', 0);
+        $topPerformers = $measured->sortByDesc('rating')->take(5)->values();
 
         return [
             'suppliers' => $suppliersData->values()->toArray(),
             'top_performers' => $topPerformers->toArray(),
             'summary' => [
-                'avg_reliability' => $suppliersData->avg('on_time_rate') ?? 0,
-                'avg_lead_time' => $suppliersData->avg('avg_lead_time') ?? 0,
+                'avg_reliability' => round($measured->avg('on_time_rate') ?? 0, 1),
+                'fulfillment_rate' => round($measured->avg('fulfillment_rate') ?? 0, 1),
+                'avg_lead_time' => round($measured->avg('avg_lead_time') ?? 0, 1),
                 'total_vendors' => $suppliersData->count(),
-                'top_vendor' => $topPerformers->first()
-            ]
+                'top_vendor' => $topPerformers->first(),
+            ],
         ];
     }
 
     private function getSupplierPerformanceStatus($onTime, $fulfillment): string
     {
         $avg = ($onTime + $fulfillment) / 2;
-        if ($avg >= 90) return 'excellent';
-        if ($avg >= 75) return 'good';
-        if ($avg >= 50) return 'average';
+        if ($avg >= 90) {
+            return 'excellent';
+        }
+        if ($avg >= 75) {
+            return 'good';
+        }
+        if ($avg >= 50) {
+            return 'average';
+        }
+
         return 'poor';
     }
 }

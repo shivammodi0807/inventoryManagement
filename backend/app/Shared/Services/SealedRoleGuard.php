@@ -23,6 +23,7 @@ use App\Models\Auth\User;
 class SealedRoleGuard
 {
     public const ADMIN = 'Admin';
+
     public const GUEST = 'Guest';
 
     /** Roles whose name + existence are immutable. */
@@ -81,7 +82,7 @@ class SealedRoleGuard
     public static function assertCanChangeRole(User $user, int $newRoleId): void
     {
         $adminRole = Role::where('name', self::ADMIN)->first();
-        if (!$adminRole) {
+        if (! $adminRole) {
             return;
         }
 
@@ -101,7 +102,7 @@ class SealedRoleGuard
     public static function assertCanDeleteUser(User $user): void
     {
         $adminRole = Role::where('name', self::ADMIN)->first();
-        if (!$adminRole || $user->role_id !== $adminRole->id) {
+        if (! $adminRole || $user->role_id !== $adminRole->id) {
             return;
         }
 
@@ -116,7 +117,7 @@ class SealedRoleGuard
     public static function assertCanDeactivate(User $user): void
     {
         $adminRole = Role::where('name', self::ADMIN)->first();
-        if (!$adminRole || $user->role_id !== $adminRole->id) {
+        if (! $adminRole || $user->role_id !== $adminRole->id) {
             return;
         }
 
@@ -132,7 +133,7 @@ class SealedRoleGuard
     private static function adminCount(?int $excludingUserId = null): int
     {
         $adminRole = Role::where('name', self::ADMIN)->first();
-        if (!$adminRole) {
+        if (! $adminRole) {
             return 0;
         }
 

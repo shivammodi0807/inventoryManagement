@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('inventory_logs', function (Blueprint $table) {
             $table->bigIncrements('id');
             $table->foreignId('product_id')->constrained();
-            $table->enum('type', ['receipt', "sale", "adjustment", "transfer", "return", "damage"]);
+            $table->enum('type', ['receipt', 'sale', 'adjustment', 'transfer', 'return', 'damage']);
             $table->integer('quantity_change');
             $table->unsignedInteger('quantity_before');
             $table->unsignedInteger('quantity_after');

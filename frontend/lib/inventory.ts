@@ -23,8 +23,8 @@ export const getLowStockProducts = async (params?: { page?: number; per_page?: n
   return res.data;
 };
 
-export const getProductStats = async (): Promise<{ total: number, critical: number, low: number, normal: number }> => {
-  const res = await axiosApi.get<{ total: number, critical: number, low: number, normal: number }>("/api/products/stats");
+export const getProductStats = async (): Promise<{ total: number, critical: number, low: number, normal: number, out_of_stock: number }> => {
+  const res = await axiosApi.get<{ total: number, critical: number, low: number, normal: number, out_of_stock: number }>("/api/products/stats");
   return res.data;
 };
 

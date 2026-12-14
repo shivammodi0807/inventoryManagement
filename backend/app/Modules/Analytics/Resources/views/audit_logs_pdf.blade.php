@@ -56,8 +56,8 @@
                     <td>{{ \Carbon\Carbon::parse($log->created_at)->format('Y-m-d H:i') }}</td>
                     <td>{{ $log->product_name }}</td>
                     <td>
-                        <span class="badge {{ $log->type }}">
-                            {{ $log->type }}
+                        <span class="badge {{ $log->change_type }}">
+                            {{ $log->change_type }}
                         </span>
                     </td>
                     <td class="text-right">

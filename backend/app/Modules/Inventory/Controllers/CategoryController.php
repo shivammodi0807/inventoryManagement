@@ -21,9 +21,6 @@ class CategoryController extends Controller
 
     /**
      * Display a listing of categories (paginated).
-     *
-     * @param Request $request
-     * @return AnonymousResourceCollection
      */
     public function index(Request $request): AnonymousResourceCollection
     {
@@ -34,7 +31,7 @@ class CategoryController extends Controller
 
         $sortBy = $request->query('sort_by', 'name');
         $sortOrder = $request->query('sort_order', 'asc');
-        $perPage = max(1, min(100, (int)$request->query('per_page', 15)));
+        $perPage = max(1, min(100, (int) $request->query('per_page', 15)));
 
         $categories = $this->categoryService->getCategories(
             $filters,
@@ -48,8 +45,6 @@ class CategoryController extends Controller
 
     /**
      * Get category hierarchy as tree structure.
-     *
-     * @return JsonResponse
      */
     public function tree(): JsonResponse
     {
@@ -63,9 +58,6 @@ class CategoryController extends Controller
 
     /**
      * Store a newly created category.
-     *
-     * @param CategoryStoreRequest $request
-     * @return JsonResponse
      */
     public function store(CategoryStoreRequest $request): JsonResponse
     {
@@ -81,15 +73,12 @@ class CategoryController extends Controller
 
     /**
      * Display the specified category.
-     *
-     * @param int $id
-     * @return JsonResponse
      */
     public function show(int $id): JsonResponse
     {
         $category = $this->categoryService->getCategory($id);
 
-        if (!$category) {
+        if (! $category) {
             return response()->json(
                 ['message' => 'Category not found'],
                 Response::HTTP_NOT_FOUND
@@ -101,10 +90,6 @@ class CategoryController extends Controller
 
     /**
      * Update the specified category.
-     *
-     * @param CategoryUpdateRequest $request
-     * @param int $id
-     * @return JsonResponse
      */
     public function update(CategoryUpdateRequest $request, int $id): JsonResponse
     {
@@ -113,7 +98,7 @@ class CategoryController extends Controller
             $request->validated()
         );
 
-        if (!$category) {
+        if (! $category) {
             return response()->json(
                 ['message' => 'Category not found'],
                 Response::HTTP_NOT_FOUND
@@ -128,15 +113,12 @@ class CategoryController extends Controller
 
     /**
      * Delete the specified category.
-     *
-     * @param int $id
-     * @return JsonResponse
      */
     public function destroy(int $id): JsonResponse
     {
         $deleted = $this->categoryService->deleteCategory($id);
 
-        if (!$deleted) {
+        if (! $deleted) {
             return response()->json(
                 ['message' => 'Category not found'],
                 Response::HTTP_NOT_FOUND

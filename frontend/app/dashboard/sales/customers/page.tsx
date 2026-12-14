@@ -4,6 +4,7 @@ import * as React from "react";
 import { Search, Users, UserCheck, ShieldAlert, TrendingUp, SlidersHorizontal, UserPlus } from "lucide-react";
 
 import { useCustomers, useDeleteCustomer } from "@/hooks/use-customers";
+import { useAuth } from "@/hooks/use-auth";
 import { Customer } from "@/types/customer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +33,9 @@ export default function CustomersPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
+  const { can } = useAuth();
+  const canCreate = can("create", "sales");
+
   const handleAdd = () => {
     setSelectedCustomer(null);
     setIsModalOpen(true);
@@ -55,8 +59,8 @@ export default function CustomersPage() {
 
   if (isError) return <ErrorState onRetry={() => refetch()} />;
 
-  const activeCount = customers?.data?.filter(c => c.is_active).length ?? 0;
-  const inactiveCount = (customers?.total ?? 0) - activeCount;
+  const activeCount = customers?.active_total ?? 0;
+  const inactiveCount = customers?.inactive_total ?? 0;
 
   return (
     <div className="flex flex-col gap-8 pb-8">
@@ -72,12 +76,14 @@ export default function CustomersPage() {
             Manage your client accounts, contact protocols, and relationship health.
           </p>
         </div>
-        <Button
-          onClick={handleAdd}
-          className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
-        >
-          <UserPlus className="h-5 w-5" /> New Client Profile
-        </Button>
+        {canCreate && (
+          <Button
+            onClick={handleAdd}
+            className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
+          >
+            <UserPlus className="h-5 w-5" /> New Client Profile
+          </Button>
+        )}
       </div>
 
       {/* KPI Section */}
@@ -146,14 +152,14 @@ export default function CustomersPage() {
             title="Registry Empty"
             description="No client profiles match the specified filter criteria in the system directory."
             icon={<Users className="h-12 w-12 text-muted-foreground/30" />}
-            action={{ label: "Register New Client", onClick: handleAdd }}
+            action={canCreate ? { label: "Register New Client", onClick: handleAdd } : undefined}
             className="min-h-[400px]"
           />
         ) : (
           <CustomerTable
             data={customers.data}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
+            onEdit={can("edit", "sales") ? handleEdit : undefined}
+            onDelete={can("delete", "sales") ? handleDelete : undefined}
           />
         )}
       </div>

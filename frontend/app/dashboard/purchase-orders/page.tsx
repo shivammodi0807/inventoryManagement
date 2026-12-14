@@ -1,13 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Search, SlidersHorizontal, Calendar, FileText, ChevronLeft, ChevronRight, Truck } from "lucide-react";
+import { Plus, Search, SlidersHorizontal, Calendar, FileText, Truck } from "lucide-react";
 import { format } from "date-fns";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { usePurchaseOrders } from "@/hooks/use-purchase-orders";
 import { PurchaseOrderStatus } from "@/types/purchase-order";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -33,6 +34,8 @@ import { DataTablePagination } from "@/components/shared/data-table-pagination";
 export default function PurchaseOrdersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { can } = useAuth();
+  const canCreate = can("create", "purchase_order");
   const status = searchParams.get("status") || "all";
 
   const [search, setSearch] = React.useState("");
@@ -86,12 +89,14 @@ export default function PurchaseOrdersPage() {
             Manage incoming stock and supplier relationships with precision.
           </p>
         </div>
-        <Button
-          onClick={() => router.push("/dashboard/purchase-orders/new")}
-          className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
-        >
-          <Plus className="h-5 w-5" /> Create Purchase Order
-        </Button>
+        {canCreate && (
+          <Button
+            onClick={() => router.push("/dashboard/purchase-orders/new")}
+            className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
+          >
+            <Plus className="h-5 w-5" /> Create Purchase Order
+          </Button>
+        )}
       </div>
 
       {/* Filter Bar */}
@@ -140,7 +145,7 @@ export default function PurchaseOrdersPage() {
             title="No procurement records found"
             description="Start by creating a new purchase order to manage your incoming inventory."
             icon={<FileText className="h-12 w-12 text-muted-foreground/40" />}
-            action={{ label: "Initiate First PO", onClick: () => router.push("/dashboard/purchase-orders/new") }}
+            action={canCreate ? { label: "Initiate First PO", onClick: () => router.push("/dashboard/purchase-orders/new") } : undefined}
             className="min-h-[400px]"
           />
         ) : (
@@ -166,7 +171,7 @@ export default function PurchaseOrdersPage() {
                     >
                       <TableCell className="py-5 pl-6">
                         <div className="flex flex-col">
-                          <span className="font-semibold text-foreground tracking-tight">{order.po_number}</span>
+                          <span className="font-semibold text-foreground tracking-tight">{order.order_number}</span>
                           <span className="text-[10px] font-semibold text-muted-foreground/50 uppercase tracking-widest">Inbound PO</span>
                         </div>
                       </TableCell>

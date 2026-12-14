@@ -6,6 +6,7 @@ import { Plus, Search, Truck, Users, Star, SlidersHorizontal, Building2 } from "
 import { useSuppliers, useDeleteSupplier } from "@/hooks/use-suppliers";
 import { Supplier } from "@/types/supplier";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import { Input } from "@/components/ui/input";
 import { SupplierTable } from "@/components/suppliers/supplier-table";
 import { SupplierModal } from "@/components/suppliers/supplier-modal";
@@ -16,6 +17,8 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { DataTablePagination } from "@/components/shared/data-table-pagination";
 
 export default function SuppliersPage() {
+  const { can } = useAuth();
+  const canCreate = can("create", "supplier");
   const [search, setSearch] = React.useState("");
   const [debouncedSearch, setDebouncedSearch] = React.useState("");
   const [page, setPage] = React.useState(1);
@@ -29,6 +32,12 @@ export default function SuppliersPage() {
     page,
     per_page: perPage,
   });
+
+  // Figures for the suppliers shown (the current page of results).
+  const shown = suppliers?.data ?? [];
+  const activeCount = shown.filter((s) => s.is_active).length;
+  const rated = shown.filter((s) => s.rating !== null && s.rating !== undefined && s.rating !== "");
+  const avgRating = rated.length ? rated.reduce((sum, s) => sum + Number(s.rating), 0) / rated.length : null;
 
   const deleteMutation = useDeleteSupplier();
 
@@ -78,12 +87,14 @@ export default function SuppliersPage() {
             Manage your supply chain and vendor relationships in one place.
           </p>
         </div>
-        <Button
-          onClick={handleAdd}
-          className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
-        >
-          <Plus className="h-5 w-5" /> Add New Supplier
-        </Button>
+        {canCreate && (
+          <Button
+            onClick={handleAdd}
+            className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
+          >
+            <Plus className="h-5 w-5" /> Add New Supplier
+          </Button>
+        )}
       </div>
 
       {/* KPI Section */}
@@ -102,8 +113,8 @@ export default function SuppliersPage() {
         <div className="premium-card p-6 flex items-center justify-between group hover:border-blue-500/30 transition-all cursor-default">
           <div className="space-y-1">
             <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Active Logistics</p>
-            <h3 className="text-3xl font-semibold tabular-nums text-blue-600">{suppliers?.total ?? 0}</h3>
-            <p className="text-[10px] text-muted-foreground font-semibold">Ready to Order</p>
+            <h3 className="text-3xl font-semibold tabular-nums text-blue-600">{activeCount}</h3>
+            <p className="text-[10px] text-muted-foreground font-semibold">Active suppliers shown</p>
           </div>
           <div className="h-12 w-12 rounded-2xl bg-blue-500/5 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform">
             <Truck className="h-6 w-6" />
@@ -112,14 +123,12 @@ export default function SuppliersPage() {
 
         <div className="premium-card p-6 flex items-center justify-between group hover:border-amber-500/30 transition-all cursor-default">
           <div className="space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Performance Index</p>
-            <h3 className="text-3xl font-semibold tabular-nums text-amber-600">4.9</h3>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Average Rating</p>
+            <h3 className="text-3xl font-semibold tabular-nums text-amber-600">{avgRating !== null ? avgRating.toFixed(1) : "—"}</h3>
             <div className="flex items-center gap-1 text-amber-500">
-              <Star className="h-3 w-3 fill-current" />
-              <Star className="h-3 w-3 fill-current" />
-              <Star className="h-3 w-3 fill-current" />
-              <Star className="h-3 w-3 fill-current" />
-              <Star className="h-3 w-3 fill-current" />
+              {[1, 2, 3, 4, 5].map((n) => (
+                <Star key={n} className={`h-3 w-3 ${avgRating !== null && avgRating >= n - 0.5 ? "fill-current" : "opacity-30"}`} />
+              ))}
             </div>
           </div>
           <div className="h-12 w-12 rounded-2xl bg-amber-500/5 flex items-center justify-center text-amber-500 group-hover:scale-110 transition-transform">
@@ -153,15 +162,15 @@ export default function SuppliersPage() {
             title="No suppliers identified"
             description="Your partner network is currently empty or no matches were found."
             icon={<Truck className="h-12 w-12 text-muted-foreground/40" />}
-            action={{ label: "Add Your First Supplier", onClick: handleAdd }}
+            action={canCreate ? { label: "Add Your First Supplier", onClick: handleAdd } : undefined}
             className="min-h-[400px]"
           />
         ) : (
           <>
             <SupplierTable
               data={suppliers.data}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
+              onEdit={can("edit", "supplier") ? handleEdit : undefined}
+              onDelete={can("delete", "supplier") ? handleDelete : undefined}
             />
             <div className="mt-6 border-t border-border/40 pt-6">
               <DataTablePagination

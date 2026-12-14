@@ -20,16 +20,16 @@ return new class extends Migration
             $table->decimal('unit_price', 12, 2);
             $table->decimal('cost_price', 12, 2);
             $table->foreignId('unit_id')->constrained('units')->restrictOnDelete();
-            $table->unsignedInteger("reorder_point");  //minimum stock units
-            $table->unsignedInteger('reorder_quantity'); //stock quantity to reorder
+            $table->unsignedInteger('reorder_point');  // minimum stock units
+            $table->unsignedInteger('reorder_quantity'); // stock quantity to reorder
             $table->unsignedInteger('lead_time_days')->default(7);
             $table->json('attributes')->nullable();
             $table->string('image_url')->nullable();
             $table->boolean('is_active')->default(true);
-            $table->foreignId('user_id')->constrained('users', "id");
+            $table->foreignId('user_id')->constrained('users', 'id');
             $table->timestamps();
 
-            // index 
+            // index
             $table->index('sku');
             $table->index('category_id');
             $table->index('name');

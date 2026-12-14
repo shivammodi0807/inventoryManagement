@@ -58,8 +58,12 @@
                 <span class="label">Billed To</span>
                 <div class="info-text">
                     <strong>{{ $invoice->salesOrder->customer->name }}</strong><br>
-                    {{ $invoice->salesOrder->customer->address }}<br>
-                    Phone: {{ $invoice->salesOrder->customer->phone }}
+                    @if ($invoice->salesOrder->customer->address)
+                        {{ $invoice->salesOrder->customer->address }}<br>
+                    @endif
+                    @if ($invoice->salesOrder->customer->phone)
+                        Phone: {{ $invoice->salesOrder->customer->phone }}
+                    @endif
                 </div>
             </div>
             <div class="bill-col text-right">

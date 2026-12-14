@@ -37,6 +37,7 @@ class ProductController extends Controller
     public function stats(): JsonResponse
     {
         $stats = $this->productService->getProductStats();
+
         return response()->json($stats);
     }
 
@@ -52,6 +53,7 @@ class ProductController extends Controller
             'category_id' => $request->query('category_id'),
             'unit_id' => $request->query('unit_id'),
             'is_active' => $request->query('is_active'),
+            'stock_status' => $request->query('stock_status'),
         ];
 
         $sortBy = $request->query('sort_by', 'name');

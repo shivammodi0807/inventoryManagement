@@ -25,15 +25,15 @@ class HandleLowStockDetected
             ->where(function ($query) {
                 $query->whereHas('role.permissions', function ($q) {
                     $q->whereIn('action', ['edit', 'manage'])
-                      ->where('resource', 'product');
+                        ->where('resource', 'product');
                 })->orWhereHas('role', function ($q) {
                     $q->where('name', 'Admin');
                 });
             })->get();
 
         if ($recipients->isEmpty()) {
-            // Fallback: If no one has specific 'manage products' permission, 
-            // notifying everyone with 'view products' might be too much, 
+            // Fallback: If no one has specific 'manage products' permission,
+            // notifying everyone with 'view products' might be too much,
             // but we definitely want someone to see it.
             return;
         }

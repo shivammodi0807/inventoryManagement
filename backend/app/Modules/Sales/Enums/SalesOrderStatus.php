@@ -12,7 +12,7 @@ enum SalesOrderStatus: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pending => 'Pending',
             self::Confirmed => 'Confirmed',
             self::Shipped => 'Shipped',
@@ -23,7 +23,7 @@ enum SalesOrderStatus: string
 
     public function color(): string
     {
-        return match($this) {
+        return match ($this) {
             self::Pending => 'gray',
             self::Confirmed => 'blue',
             self::Shipped => 'indigo',

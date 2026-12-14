@@ -4,8 +4,8 @@ namespace App\Modules\Auth\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Auth\Resources\UserResource;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class ProfileController extends Controller
 {
@@ -17,7 +17,7 @@ class ProfileController extends Controller
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['required', 'email', 'unique:users,email,' . $request->user()->id],
+            'email' => ['required', 'email', 'unique:users,email,'.$request->user()->id],
             'full_name' => ['required', 'string', 'max:255'],
         ]);
 

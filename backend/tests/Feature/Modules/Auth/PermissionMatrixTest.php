@@ -3,8 +3,10 @@
 use App\Models\Auth\Permission;
 use App\Models\Auth\Role;
 use App\Models\Auth\User;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
 
@@ -12,9 +14,9 @@ beforeEach(function () {
     // Seed roles, permissions and the default role-permission matrix
     // exactly as the production seeders do.
     $this->seed([
-        \Database\Seeders\RoleSeeder::class,
-        \Database\Seeders\PermissionSeeder::class,
-        \Database\Seeders\RolePermissionSeeder::class,
+        RoleSeeder::class,
+        PermissionSeeder::class,
+        RolePermissionSeeder::class,
     ]);
 
     $this->adminRole = Role::where('name', 'Admin')->firstOrFail();

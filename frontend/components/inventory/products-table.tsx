@@ -20,7 +20,6 @@ declare module "@tanstack/react-table" {
 import {
   MoreHorizontal,
   Pencil,
-  History,
   Trash2,
   PackagePlus,
   ImageIcon,
@@ -332,10 +331,6 @@ export function ProductsTable({
                       </DropdownMenuItem>
                     </>
                   )}
-                  {/* <DropdownMenuItem className="rounded-lg font-semibold cursor-pointer">
-                    <History className="mr-2 h-4 w-4 text-primary/60" />
-                    Chain of Custody
-                  </DropdownMenuItem> */}
                   {meta?.can?.("delete", "product") && (
                     <>
                       <DropdownMenuSeparator className="bg-border/40" />

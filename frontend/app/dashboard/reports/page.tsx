@@ -55,7 +55,7 @@ export default function ReportsPage() {
       title: "Supplier Performance",
       description: "Vendor reliability scoring, lead-time variance, and sourcing strategic analysis.",
       icon: <BarChart3 className="h-6 w-6" />,
-      href: "/dashboard/suppliers/performance",
+      href: "/dashboard/reports/suppliers",
       color: "indigo",
       tag: "Partner Index"
     },

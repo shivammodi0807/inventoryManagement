@@ -3,11 +3,11 @@
 namespace App\Modules\Sales\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\Sales\Invoice;
 use App\Modules\Sales\Services\InvoiceService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 class InvoiceController extends Controller
 {
@@ -20,8 +20,9 @@ class InvoiceController extends Controller
     {
         $filters = $request->only(['search', 'status']);
         $perPage = (int) $request->query('per_page', 15);
-        
+
         $invoices = $this->service->getInvoices($filters, $perPage);
+
         return response()->json($invoices);
     }
 
@@ -31,6 +32,7 @@ class InvoiceController extends Controller
     public function stats(): JsonResponse
     {
         $stats = $this->service->getInvoiceStats();
+
         return response()->json($stats);
     }
 
@@ -40,6 +42,7 @@ class InvoiceController extends Controller
     public function generate(int $orderId): JsonResponse
     {
         $invoice = $this->service->generateFromOrder($orderId);
+
         return response()->json($invoice);
     }
 
@@ -57,6 +60,7 @@ class InvoiceController extends Controller
         ]);
 
         $invoice = $this->service->recordPayment($id, $validated);
+
         return response()->json($invoice);
     }
 
@@ -65,14 +69,14 @@ class InvoiceController extends Controller
      */
     public function export(int $id)
     {
-        $invoice = \App\Models\Sales\Invoice::with([
-            'salesOrder.customer', 
-            'salesOrder.items.product', 
-            'payments'
+        $invoice = Invoice::with([
+            'salesOrder.customer',
+            'salesOrder.items.product',
+            'payments',
         ])->findOrFail($id);
-        
+
         $pdf = Pdf::loadView('sales::invoice_pdf', ['invoice' => $invoice]);
-        
+
         return $pdf->download("INV-{$invoice->invoice_number}.pdf");
     }
 }

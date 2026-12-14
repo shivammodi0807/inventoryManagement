@@ -12,11 +12,12 @@ import { CategoryValue } from "@/types/dashboard"
 
 export function CategoryValueChart({ data }: { data: CategoryValue[] }) {
   const COLORS = [
-    "oklch(var(--chart-1))",
-    "oklch(var(--chart-2))",
-    "oklch(var(--chart-3))",
-    "oklch(var(--chart-4))",
-    "oklch(var(--chart-5))",
+    // The --chart-N variables already hold full oklch(...) colours.
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
   ]
 
   const chartConfig = data.reduce((acc, curr, index) => {

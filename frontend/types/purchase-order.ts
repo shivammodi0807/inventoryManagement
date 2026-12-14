@@ -17,14 +17,14 @@ export interface PurchaseOrderItem {
   qty_ordered: number;
   qty_received: number;
   cost_price: string;
-  total_price: string;
+  /** cost_price × qty_ordered, from the API */
+  line_total: number;
   product?: Product;
 }
 
 export interface PurchaseOrder {
   id: number;
   order_number: string;
-  po_number?: string;
 
   supplier_id: number;
   status: PurchaseOrderStatus;

@@ -25,7 +25,6 @@ export interface LowStockItem {
   name: string;
   sku: string;
   reorder_point: number;
-  category_name: string | null;
   total_stock: number;
 }
 

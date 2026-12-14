@@ -14,8 +14,8 @@ class WarehouseStoreRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'      => ['required', 'string', 'max:255', 'unique:warehouses,name'],
-            'location'  => ['nullable', 'string', 'max:500'],
+            'name' => ['required', 'string', 'max:255', 'unique:warehouses,name'],
+            'location' => ['nullable', 'string', 'max:500'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

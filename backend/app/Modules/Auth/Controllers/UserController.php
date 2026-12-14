@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Models\Auth\User;
 use App\Modules\Auth\Resources\UserResource;
 use App\Shared\Services\SealedRoleGuard;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -19,6 +19,7 @@ class UserController extends Controller
         // Eager-load role.permissions so UserResource can emit the flat
         // permission list without firing N+1 queries per row.
         $users = User::with('role.permissions')->paginate(15);
+
         return response()->json(UserResource::collection($users)->response()->getData(true));
     }
 
@@ -29,7 +30,7 @@ class UserController extends Controller
             'password' => ['required', Password::defaults()],
             'full_name' => ['required', 'string', 'max:255'],
             'role_id' => ['required', 'exists:roles,id'],
-            'is_active' => ['boolean']
+            'is_active' => ['boolean'],
         ]);
 
         $validated['password'] = Hash::make($validated['password']);
@@ -48,11 +49,11 @@ class UserController extends Controller
     public function update(Request $request, User $user): JsonResponse
     {
         $validated = $request->validate([
-            'email' => ['email', 'unique:users,email,' . $user->id],
+            'email' => ['email', 'unique:users,email,'.$user->id],
             'password' => ['sometimes', Password::defaults()],
             'full_name' => ['string', 'max:255'],
             'role_id' => ['exists:roles,id'],
-            'is_active' => ['boolean']
+            'is_active' => ['boolean'],
         ]);
 
         if (isset($validated['password'])) {
@@ -78,6 +79,7 @@ class UserController extends Controller
         // Typically we don't delete users, we deactivate them, but this is standard CRUD
         SealedRoleGuard::assertCanDeleteUser($user);
         $user->delete();
+
         return response()->json(null, 204);
     }
 }

@@ -1,17 +1,17 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
 use App\Modules\Auth\Controllers\EmailVerificationController;
 use App\Modules\Auth\Controllers\ForgotPasswordController;
 use App\Modules\Auth\Controllers\LoginController;
 use App\Modules\Auth\Controllers\LogoutController;
+use App\Modules\Auth\Controllers\PasswordController;
 use App\Modules\Auth\Controllers\PermissionController;
 use App\Modules\Auth\Controllers\ProfileController;
-use App\Modules\Auth\Controllers\PasswordController;
 use App\Modules\Auth\Controllers\RegisterController;
 use App\Modules\Auth\Controllers\ResetPasswordController;
 use App\Modules\Auth\Controllers\RoleController;
 use App\Modules\Auth\Controllers\UserController;
+use Illuminate\Support\Facades\Route;
 
 Route::post('/login', LoginController::class);
 

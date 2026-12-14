@@ -1,0 +1,126 @@
+# Production override for docker-compose.yml:
+#
+#   cp .env.prod.example .env        # then fill in every value
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Differences from the local demo:
+#   - Laravel runs on PHP-FPM behind Nginx ("web") instead of `php artisan serve`
+#   - APP_ENV=production, APP_DEBUG=false, logs to stderr, cached config/routes/views
+#   - no dev dependencies in the PHP, Python and Node images
+#   - every secret comes from .env; compose refuses to start if one is missing
+#   - MySQL, the API container and the ML service are not published on the host
+#   - uvicorn runs 2 worker processes
+# Put a TLS-terminating reverse proxy (Caddy, Traefik, a cloud load balancer) in front
+# of ports 3000 (frontend), 8000 (API) and 8080 (WebSockets).
+
+x-laravel-prod-env: &laravel-prod-env
+  APP_KEY: ${APP_KEY:?Set APP_KEY in .env (php artisan key:generate --show)}
+  APP_ENV: production
+  APP_DEBUG: "false"
+  APP_URL: ${APP_URL:?Set APP_URL in .env}
+  FRONTEND_URL: ${FRONTEND_URL:?Set FRONTEND_URL in .env}
+  SANCTUM_STATEFUL_DOMAINS: ${SANCTUM_STATEFUL_DOMAINS:?Set SANCTUM_STATEFUL_DOMAINS in .env}
+  SESSION_DOMAIN: ${SESSION_DOMAIN:-}
+  SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+  LOG_CHANNEL: stderr
+  LOG_LEVEL: ${LOG_LEVEL:-warning}
+  DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+  REVERB_APP_ID: ${REVERB_APP_ID:?Set REVERB_APP_ID in .env}
+  REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY in .env}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Set REVERB_APP_SECRET in .env}
+
+x-laravel-prod-build: &laravel-prod-build
+  context: ./backend
+  dockerfile: Dockerfile.prod
+  target: app
+
+services:
+  mysql:
+    environment:
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Set DB_ROOT_PASSWORD in .env}
+    ports: !reset []
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uqollab -p\"$$MYSQL_PASSWORD\""]
+    restart: unless-stopped
+
+  api:
+    build: *laravel-prod-build
+    command: ["php-fpm"]
+    environment:
+      <<: *laravel-prod-env
+      RUN_MIGRATIONS: "true"
+      # Seeds the demo users and data into an empty database. Set to false for real data,
+      # and change the demo passwords straight away if you leave it on.
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+    ports: !reset []
+    volumes:
+      - storage-public:/var/www/html/storage/app/public
+    healthcheck:
+      # The entrypoint creates /tmp/ready once migrations and caches are done.
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+      start_period: 20s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.prod
+      target: web
+    ports:
+      - "8000:8000"
+    volumes:
+      - storage-public:/var/www/html/storage-public:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  queue:
+    build: *laravel-prod-build
+    environment: *laravel-prod-env
+    restart: unless-stopped
+
+  scheduler:
+    build: *laravel-prod-build
+    environment: *laravel-prod-env
+    restart: unless-stopped
+
+  reverb:
+    build: *laravel-prod-build
+    environment: *laravel-prod-env
+    restart: unless-stopped
+
+  ml-service:
+    build:
+      context: ./ml-service
+      args:
+        REQUIREMENTS: requirements.txt
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--workers", "2"]
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports: !reset []
+    restart: unless-stopped
+
+  frontend:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: ${APP_URL:?Set APP_URL in .env}
+        NEXT_PUBLIC_REVERB_APP_KEY: ${REVERB_APP_KEY:?Set REVERB_APP_KEY in .env}
+        NEXT_PUBLIC_REVERB_HOST: ${PUBLIC_REVERB_HOST:?Set PUBLIC_REVERB_HOST in .env}
+        NEXT_PUBLIC_REVERB_PORT: ${PUBLIC_REVERB_PORT:-443}
+        NEXT_PUBLIC_REVERB_SCHEME: ${PUBLIC_REVERB_SCHEME:-https}
+    depends_on: !override
+      - web
+    restart: unless-stopped
+
+volumes:
+  storage-public:

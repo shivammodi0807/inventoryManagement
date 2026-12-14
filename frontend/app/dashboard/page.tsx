@@ -25,10 +25,13 @@ import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 export default function DashboardPage() {
   const { data, isLoading, isError, refetch } = useDashboardStats();
+  const { can } = useAuth();
+  const canViewReports = can("view", "report");
   const [filter, setFilter] = useState<"all" | "category" | "value">("all");
   const [connectionStatus, setConnectionStatus] = useState<"connected" | "disconnected" | "connecting">("connecting");
 
@@ -132,7 +135,6 @@ export default function DashboardPage() {
           value={data.kpis.total_skus}
           subtitle="Managed unique SKUs"
           icon={<Package className="size-5" />}
-          trend="+2.5%"
           color="indigo"
         />
 
@@ -141,14 +143,13 @@ export default function DashboardPage() {
           value={`$${data.kpis.total_stock_value.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
           subtitle="Equity in warehouse"
           icon={<DollarSign className="size-5" />}
-          trend="+1.2%"
           color="emerald"
         />
 
         <KPICard
           title="Supply Shortage"
           value={data.kpis.low_stock_count}
-          subtitle="Items requiring restock"
+          subtitle="At or below reorder point"
           icon={<AlertTriangle className="size-5" />}
           variant={data.kpis.low_stock_count > 0 ? "destructive" : "default"}
           color="amber"
@@ -159,7 +160,6 @@ export default function DashboardPage() {
           value={`$${data.kpis.monthly_sales?.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 }) || "0"}`}
           subtitle="Gross sales performance"
           icon={<ShoppingBag className="size-5" />}
-          trend="+18%"
           color="blue"
         />
 
@@ -198,14 +198,25 @@ export default function DashboardPage() {
             <AlertTriangle className="size-4 text-destructive" />
           </CardHeader>
           <CardContent>
-            <Link href="/dashboard/reports/forecast" className="block">
-              <div className="text-3xl font-semibold text-destructive tabular-nums">
-                {data.kpis.stock_out_soon || 0}
-              </div>
-              <p className="text-[11px] text-destructive/80 mt-1 flex items-center gap-1 font-semibold uppercase tracking-tight">
-                Depletion &lt; 7 Days <ArrowRight className="size-3" />
-              </p>
-            </Link>
+            {canViewReports ? (
+              <Link href="/dashboard/reports/forecast" className="block">
+                <div className="text-3xl font-semibold text-destructive tabular-nums">
+                  {data.kpis.stock_out_soon || 0}
+                </div>
+                <p className="text-[11px] text-destructive/80 mt-1 flex items-center gap-1 font-semibold uppercase tracking-tight">
+                  Stock-out within 7 days <ArrowRight className="size-3" />
+                </p>
+              </Link>
+            ) : (
+              <>
+                <div className="text-3xl font-semibold text-destructive tabular-nums">
+                  {data.kpis.stock_out_soon || 0}
+                </div>
+                <p className="text-[11px] text-destructive/80 mt-1 flex items-center gap-1 font-semibold uppercase tracking-tight">
+                  Stock-out within 7 days
+                </p>
+              </>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -223,7 +234,7 @@ export default function DashboardPage() {
               </p>
             </div>
             <Badge className="font-semibold bg-primary/10 text-primary border-none text-[10px] uppercase tracking-widest px-3">
-              30D Analysis
+              Last 7 days
             </Badge>
           </CardHeader>
           <CardContent className="pt-8">
@@ -286,22 +297,24 @@ export default function DashboardPage() {
                 Supply Chain Alerts
               </CardTitle>
               <p className="text-sm text-muted-foreground font-normal">
-                Low stock items requiring immediate reconciliation
+                Products at or below their forecast reorder point
               </p>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              asChild
-              className="text-primary hover:text-primary hover:bg-primary/5 rounded-xl font-semibold"
-            >
-              <Link
-                href="/dashboard/reports/low-stock"
-                className="flex items-center gap-1.5"
+            {canViewReports && (
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className="text-primary hover:text-primary hover:bg-primary/5 rounded-xl font-semibold"
               >
-                Strategic Report <ArrowUpRight className="size-4" />
-              </Link>
-            </Button>
+                <Link
+                  href="/dashboard/reports/low-stock"
+                  className="flex items-center gap-1.5"
+                >
+                  Strategic Report <ArrowUpRight className="size-4" />
+                </Link>
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="pt-6">
             {data.widgets.low_stock_items.length === 0 ? (
@@ -347,7 +360,7 @@ export default function DashboardPage() {
                         </span>
                       </div>
                       <p className="text-[10px] uppercase tracking-widest font-semibold text-muted-foreground/30">
-                        Min: {item.reorder_point}
+                        Reorder at: {item.reorder_point}
                       </p>
                     </div>
                   </div>
@@ -368,19 +381,21 @@ export default function DashboardPage() {
                 Real-time chronicle of warehouse operations
               </p>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              asChild
-              className="text-primary hover:text-primary hover:bg-primary/5 rounded-xl font-semibold"
-            >
-              <Link
-                href="/dashboard/reports/audit-logs"
-                className="flex items-center gap-1.5"
+            {canViewReports && (
+              <Button
+                variant="ghost"
+                size="sm"
+                asChild
+                className="text-primary hover:text-primary hover:bg-primary/5 rounded-xl font-semibold"
               >
-                Full Ledger <ArrowUpRight className="size-4" />
-              </Link>
-            </Button>
+                <Link
+                  href="/dashboard/reports/audit"
+                  className="flex items-center gap-1.5"
+                >
+                  Full Ledger <ArrowUpRight className="size-4" />
+                </Link>
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="pt-6">
             <div className="space-y-5">

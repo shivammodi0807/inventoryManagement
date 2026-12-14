@@ -1,9 +1,11 @@
 <?php
 
+use App\Modules\Analytics\Providers\AnalyticsProvider;
 use App\Modules\Auth\Providers\AuthServiceProvider;
 use App\Modules\Inventory\Providers\InventoryProvider;
 use App\Modules\Notification\Providers\NotificationProvider;
 use App\Modules\PurchaseOrder\Providers\PurchaseOrderProvider;
+use App\Modules\Sales\Providers\SalesProvider;
 use App\Modules\Supplier\Providers\SupplierProvider;
 use App\Providers\AppServiceProvider;
 
@@ -13,7 +15,7 @@ return [
     SupplierProvider::class,
     PurchaseOrderProvider::class,
     NotificationProvider::class,
-    \App\Modules\Analytics\Providers\AnalyticsProvider::class,
-    \App\Modules\Sales\Providers\SalesProvider::class,
+    AnalyticsProvider::class,
+    SalesProvider::class,
     AppServiceProvider::class,
 ];

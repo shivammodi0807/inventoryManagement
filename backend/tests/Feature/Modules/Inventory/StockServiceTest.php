@@ -214,6 +214,32 @@ test('OverstockDetected does not fire at or below the 3x threshold', function ()
     expect($captured)->toBeEmpty();
 });
 
+test('OverstockDetected does not fire when stock is removed', function () {
+    // Start well above the threshold (30), then sell some: still above, but no new alert.
+    $this->service->adjustStock($this->product->id, $this->warehouse->id, 100, 'receipt');
+
+    $captured = [];
+    Event::listen(OverstockDetected::class, function (OverstockDetected $e) use (&$captured) {
+        $captured[] = $e;
+    });
+
+    $this->service->adjustStock($this->product->id, $this->warehouse->id, -5, 'sale');
+
+    expect($captured)->toBeEmpty();
+});
+
+test('OverstockDetected fires once, not again for more stock while already overstocked', function () {
+    $captured = [];
+    Event::listen(OverstockDetected::class, function (OverstockDetected $e) use (&$captured) {
+        $captured[] = $e;
+    });
+
+    $this->service->adjustStock($this->product->id, $this->warehouse->id, 31, 'receipt'); // crosses 30
+    $this->service->adjustStock($this->product->id, $this->warehouse->id, 10, 'receipt'); // already over
+
+    expect($captured)->toHaveCount(1);
+});
+
 test('OverstockDetected does not fire when reorder_point is zero', function () {
     $product = Product::factory()->create(['reorder_point' => 0]);
 

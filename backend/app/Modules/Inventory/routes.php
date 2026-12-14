@@ -20,7 +20,6 @@ Route::middleware(['auth:sanctum', 'verified'])->group(function () {
     Route::delete('/warehouses/{warehouse}', [WarehouseController::class, 'destroy'])
         ->middleware('permission:delete,warehouse');
 
-
     /**
      * CATEGORY ROUTES
      */

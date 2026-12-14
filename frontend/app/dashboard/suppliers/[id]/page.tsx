@@ -18,6 +18,7 @@ import {
 
 import { useSupplier, useSupplierPerformance, useUnlinkProduct } from "@/hooks/use-suppliers";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
@@ -44,7 +45,10 @@ export default function SupplierDetailPage() {
   const [unlinkProductId, setUnlinkProductId] = React.useState<number | null>(null);
 
   const { data: supplier, isLoading, isError, refetch } = useSupplier(id);
-  const { data: performance } = useSupplierPerformance(id);
+  const { can } = useAuth();
+  const canEdit = can("edit", "supplier");
+  // The performance endpoint needs edit:supplier, so only ask for it when allowed.
+  const { data: performance } = useSupplierPerformance(id, canEdit);
   const unlinkMutation = useUnlinkProduct();
 
   if (isError) return <ErrorState onRetry={() => refetch()} />;
@@ -129,37 +133,39 @@ export default function SupplierDetailPage() {
         {/* Performance & Summary Card */}
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-lg">Delivery Performance</CardTitle>
-            <CardDescription>Metrics based on recent purchase orders.</CardDescription>
+            <CardTitle className="text-lg">{canEdit ? "Delivery Performance" : "Summary"}</CardTitle>
+            {canEdit && <CardDescription>Metrics based on recent purchase orders.</CardDescription>}
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex flex-col gap-1 p-4 bg-muted/50 rounded-lg">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Package className="h-4 w-4" />
-                  <span className="text-xs uppercase font-semibold">Total Orders</span>
+            {canEdit && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="flex flex-col gap-1 p-4 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Package className="h-4 w-4" />
+                    <span className="text-xs uppercase font-semibold">Total Orders</span>
+                  </div>
+                  <div className="text-2xl font-semibold">{performance?.total_closed_orders ?? 0}</div>
                 </div>
-                <div className="text-2xl font-semibold">{performance?.total_closed_orders ?? 0}</div>
+                <div className="flex flex-col gap-1 p-4 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <TrendingUp className="h-4 w-4 text-green-500" />
+                    <span className="text-xs uppercase font-semibold">On-Time Rate</span>
+                  </div>
+                  <div className="text-2xl font-semibold">
+                    {performance?.on_time_rate ? `${(performance.on_time_rate * 100).toFixed(0)}%` : "N/A"}
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1 p-4 bg-muted/50 rounded-lg">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Clock className="h-4 w-4 text-blue-500" />
+                    <span className="text-xs uppercase font-semibold">On-Time Deliveries</span>
+                  </div>
+                  <div className="text-2xl font-semibold">{performance?.on_time_deliveries ?? 0}</div>
+                </div>
               </div>
-              <div className="flex flex-col gap-1 p-4 bg-muted/50 rounded-lg">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <TrendingUp className="h-4 w-4 text-green-500" />
-                  <span className="text-xs uppercase font-semibold">On-Time Rate</span>
-                </div>
-                <div className="text-2xl font-semibold">
-                  {performance?.on_time_rate ? `${(performance.on_time_rate * 100).toFixed(0)}%` : "N/A"}
-                </div>
-              </div>
-              <div className="flex flex-col gap-1 p-4 bg-muted/50 rounded-lg">
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <Clock className="h-4 w-4 text-blue-500" />
-                  <span className="text-xs uppercase font-semibold">On-Time Deliveries</span>
-                </div>
-                <div className="text-2xl font-semibold">{performance?.on_time_deliveries ?? 0}</div>
-              </div>
-            </div>
+            )}
 
-            <div className="mt-8">
+            <div className={canEdit ? "mt-8" : undefined}>
               <h4 className="text-sm font-semibold uppercase text-muted-foreground mb-4">Supplier Insights</h4>
               <div className="space-y-4">
                 <div className="flex justify-between items-center text-sm">
@@ -185,9 +191,11 @@ export default function SupplierDetailPage() {
             <CardTitle>Supplied Products</CardTitle>
             <CardDescription>Items provided by this vendor and procurement details.</CardDescription>
           </div>
-          <Button size="sm" onClick={() => setIsLinkModalOpen(true)}>
-            <Plus className="mr-2 h-4 w-4" /> Link Product
-          </Button>
+          {canEdit && (
+            <Button size="sm" onClick={() => setIsLinkModalOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" /> Link Product
+            </Button>
+          )}
         </CardHeader>
         <CardContent>
           {!supplier.products?.length ? (
@@ -206,7 +214,7 @@ export default function SupplierDetailPage() {
                   <TableHead className="text-right">Lead Time (Est.)</TableHead>
                   <TableHead className="text-right">Min Order Qty</TableHead>
                   <TableHead className="text-center">Preferred?</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  {canEdit && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -229,16 +237,18 @@ export default function SupplierDetailPage() {
                         <span className="text-muted-foreground text-xs">No</span>
                       )}
                     </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                        onClick={() => setUnlinkProductId(product.id)}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TableCell>
+                    {canEdit && (
+                      <TableCell className="text-right">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                          onClick={() => setUnlinkProductId(product.id)}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>

@@ -54,7 +54,7 @@ class RoleFactory extends Factory
                         $q->whereIn('action', ['view', 'create', 'edit'])
                             ->whereIn('resource', [
                                 'product', 'category', 'unit', 'supplier',
-                                'purchase_order', 'warehouse', 'notification', 'report',
+                                'purchase_order', 'warehouse', 'notification', 'report', 'sales',
                             ]);
                     })
                     ->orWhere(function ($q) {
@@ -78,7 +78,7 @@ class RoleFactory extends Factory
                         $q->where('action', 'view')
                             ->whereIn('resource', [
                                 'product', 'category', 'unit', 'supplier',
-                                'purchase_order', 'warehouse', 'notification',
+                                'purchase_order', 'warehouse', 'notification', 'sales',
                             ]);
                     })
                     ->orWhere(function ($q) {
@@ -96,7 +96,7 @@ class RoleFactory extends Factory
     private function ensurePermissionsSeeded(): void
     {
         if (Permission::query()->doesntExist()) {
-            (new PermissionSeeder())->run();
+            (new PermissionSeeder)->run();
         }
     }
 }

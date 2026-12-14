@@ -37,12 +37,12 @@ export interface LowStockReportItem {
   id: number;
   sku: string;
   name: string;
-  current_stock: number;
   total_stock: number;
   reorder_point: number;
   reorder_quantity: number;
   preferred_supplier?: string | null;
-  supplier_email?: string | null;
+  status?: "out_of_stock" | "critical" | "warning" | "low";
+  days_remaining?: number;
 }
 
 export interface InventoryForecastItem {
@@ -51,6 +51,13 @@ export interface InventoryForecastItem {
   name: string;
   current_stock: number;
   ai_safety_stock: number | null;
+  /** Inputs of the safety stock formula Z × √(LT × σd² + d² × σLT²). */
+  safety_stock_inputs: {
+    avg_daily_demand: number;
+    demand_std_dev: number;
+    lead_time_days: number;
+    lead_time_std_dev_days: number;
+  };
   ai_predicted_demand_30d: number;
   /** Which calculation produced the demand numbers for this product. */
   forecast_method: 'ai_model' | 'sales_average';
@@ -90,8 +97,11 @@ export interface SupplierPerformanceItem {
   id: number | string;
   name: string;
   total_orders: number;
-  on_time_rate: number;
-  fulfillment_rate: number;
+  // null when the supplier has no received orders yet ("no_data")
+  on_time_rate: number | null;
+  fulfillment_rate: number | null;
+  avg_lead_time: number | null;
+  rating: number | null;
   status: string;
 }
 

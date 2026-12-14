@@ -110,6 +110,7 @@ const platformNav: NavItem[] = [
     title: "Sales",
     url: "/dashboard/sales",
     icon: <ShoppingBagIcon className="size-4" />,
+    perms: [["view", "sales"]],
     items: [
       {
         title: "Customers",
@@ -129,6 +130,7 @@ const platformNav: NavItem[] = [
     title: "Reports",
     url: "/dashboard/reports",
     icon: <BarChart3Icon className="size-4" />,
+    perms: [["view", "report"]],
     items: [
       { title: "Overview", url: "/dashboard/reports" },
       { title: "Inventory Valuation", url: "/dashboard/reports/inventory" },
@@ -151,7 +153,6 @@ const platformNav: NavItem[] = [
     perms: [
       ["view", "user"],
       ["view", "role"],
-      ["view", "permission"],
     ],
     items: [
       {
@@ -167,7 +168,8 @@ const platformNav: NavItem[] = [
       {
         title: "Permissions",
         url: "/dashboard/settings/permissions",
-        perm: ["view", "permission"],
+        // The permission catalogue API is guarded by view:role.
+        perm: ["view", "role"],
       },
     ],
   },

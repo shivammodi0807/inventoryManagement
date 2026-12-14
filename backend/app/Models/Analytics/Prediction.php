@@ -2,8 +2,8 @@
 
 namespace App\Models\Analytics;
 
-use Illuminate\Database\Eloquent\Model;
 use App\Models\Inventory\Product;
+use Illuminate\Database\Eloquent\Model;
 
 class Prediction extends Model
 {

@@ -11,6 +11,7 @@ MODEL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file_
 os.makedirs(MODEL_DIR, exist_ok=True)
 
 MIN_ORDERS = 5
+FEATURES = ["month", "is_winter"]
 
 
 def _paths(supplier_id: int):
@@ -25,20 +26,27 @@ def extract_features(df: pd.DataFrame) -> pd.DataFrame:
     Expected columns: order_date, expected_delivery, actual_delivery
     """
     df = df.copy()
-    df['order_date'] = pd.to_datetime(df['order_date'])
-    df['actual_delivery'] = pd.to_datetime(df['actual_delivery'])
+    df["order_date"] = pd.to_datetime(df["order_date"])
+    df["actual_delivery"] = pd.to_datetime(df["actual_delivery"])
 
     # Target: actual lead time in days
-    df['actual_lead_time'] = (df['actual_delivery'] - df['order_date']).dt.days
+    df["actual_lead_time"] = (df["actual_delivery"] - df["order_date"]).dt.days
 
     # Features
-    df['month'] = df['order_date'].dt.month
-    df['is_winter'] = df['month'].isin([11, 12, 1]).astype(int)
+    df["month"] = df["order_date"].dt.month
+    df["is_winter"] = df["month"].isin([11, 12, 1]).astype(int)
 
     # Ensure no negative lead times due to data errors
-    df['actual_lead_time'] = df['actual_lead_time'].clip(lower=0)
+    df["actual_lead_time"] = df["actual_lead_time"].clip(lower=0)
 
     return df
+
+
+def build_model() -> RandomForestRegressor:
+    # Use RandomForest for better handling of non-linear seasonal delays.
+    # oob_score=True gives an "out-of-bag" prediction for every order, made only
+    # by trees that never saw that order during training.
+    return RandomForestRegressor(n_estimators=50, random_state=42, oob_score=True)
 
 
 def train_lead_time_model(supplier_id: int, df: pd.DataFrame) -> dict:
@@ -52,13 +60,10 @@ def train_lead_time_model(supplier_id: int, df: pd.DataFrame) -> dict:
 
     df = extract_features(df)
 
-    X = df[['month', 'is_winter']]
-    y = df['actual_lead_time']
+    X = df[FEATURES]
+    y = df["actual_lead_time"]
 
-    # Use RandomForest for better handling of non-linear seasonal delays.
-    # oob_score=True gives an "out-of-bag" prediction for every order, made only
-    # by trees that never saw that order during training.
-    model = RandomForestRegressor(n_estimators=50, random_state=42, oob_score=True)
+    model = build_model()
     model.fit(X, y)
 
     model_path, meta_path = _paths(supplier_id)
@@ -74,7 +79,7 @@ def train_lead_time_model(supplier_id: int, df: pd.DataFrame) -> dict:
     else:
         std_dev = float(np.std(y))
 
-    with open(meta_path, 'w') as f:
+    with open(meta_path, "w") as f:
         json.dump({"std_dev_days": std_dev, "orders_used": int(len(df))}, f)
 
     return {
@@ -95,16 +100,16 @@ def predict_lead_time(supplier_id: int, current_month: int) -> dict:
 
     model = joblib.load(model_path)
 
-    with open(meta_path, 'r') as f:
+    with open(meta_path) as f:
         meta = json.load(f)
 
     is_winter = 1 if current_month in [11, 12, 1] else 0
-    X_pred = pd.DataFrame({'month': [current_month], 'is_winter': [is_winter]})
+    X_pred = pd.DataFrame({"month": [current_month], "is_winter": [is_winter]})
 
     predicted_days = float(model.predict(X_pred)[0])
 
     return {
         "supplier_id": supplier_id,
         "predicted_lead_time_days": round(predicted_days, 1),
-        "std_dev_days": round(meta["std_dev_days"], 2)
+        "std_dev_days": round(meta["std_dev_days"], 2),
     }

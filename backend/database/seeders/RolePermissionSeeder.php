@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Auth\Permission;
 use App\Models\Auth\Role;
 use App\Models\Auth\RolePermission;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class RolePermissionSeeder extends Seeder
@@ -32,7 +31,7 @@ class RolePermissionSeeder extends Seeder
                 $q->whereIn('action', ['view', 'create', 'edit'])
                     ->whereIn('resource', [
                         'product', 'category', 'unit', 'supplier',
-                        'purchase_order', 'warehouse', 'notification', 'report',
+                        'purchase_order', 'warehouse', 'notification', 'report', 'sales',
                     ]);
             })
             ->orWhere(function ($q) {
@@ -48,7 +47,7 @@ class RolePermissionSeeder extends Seeder
                 $q->where('action', 'view')
                     ->whereIn('resource', [
                         'product', 'category', 'unit', 'supplier',
-                        'purchase_order', 'warehouse', 'notification',
+                        'purchase_order', 'warehouse', 'notification', 'sales',
                     ]);
             })
             ->orWhere(function ($q) {
@@ -64,7 +63,7 @@ class RolePermissionSeeder extends Seeder
     private function syncRole(string $roleName, iterable $permissions): void
     {
         $role = Role::where('name', $roleName)->first();
-        if (!$role) {
+        if (! $role) {
             return;
         }
 

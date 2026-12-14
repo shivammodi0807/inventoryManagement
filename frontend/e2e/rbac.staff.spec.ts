@@ -26,4 +26,28 @@ test.describe("staff RBAC guards", () => {
     await expect(page.getByRole("heading", { name: /^account$/i })).toBeVisible();
     await expect(page.getByText("staff@qollab.com")).toBeVisible();
   });
+
+  test("staff can view orders, suppliers and warehouses but gets no create buttons", async ({
+    page,
+  }) => {
+    const pages = [
+      { url: "/dashboard/sales/orders", heading: "Sales Orders", button: /new sales order/i },
+      { url: "/dashboard/purchase-orders", heading: "Purchase Orders", button: /create purchase order/i },
+      { url: "/dashboard/suppliers", heading: "Suppliers", button: /add new supplier/i },
+      { url: "/dashboard/warehouses", heading: "Warehouses", button: /add warehouse/i },
+    ];
+    for (const { url, heading, button } of pages) {
+      await page.goto(url);
+      await expect(page.getByRole("heading", { name: heading, level: 1 })).toBeVisible();
+      await expect(page.locator("tbody tr").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: button })).toHaveCount(0);
+    }
+  });
+
+  test("staff sees no links to the reports they cannot open", async ({ page }) => {
+    await page.goto("/dashboard");
+    await expect(page.getByText("Supply Chain Alerts")).toBeVisible();
+    await expect(page.locator('a[href^="/dashboard/reports"]')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Reports" })).toHaveCount(0);
+  });
 });

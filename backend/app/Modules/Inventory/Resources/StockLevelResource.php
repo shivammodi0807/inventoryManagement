@@ -19,7 +19,7 @@ class StockLevelResource extends JsonResource
             'product_id' => $this->product_id,
             'warehouse_id' => $this->warehouse_id,
             'warehouse' => $this->whenLoaded('warehouse', fn () => [
-                'id'   => $this->warehouse->id,
+                'id' => $this->warehouse->id,
                 'name' => $this->warehouse->name,
                 'location' => $this->warehouse->location,
                 'is_active' => $this->warehouse->is_active,

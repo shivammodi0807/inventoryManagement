@@ -1,4 +1,4 @@
-import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
+import axios, { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
 import { toast } from "sonner";
 import { ApiError } from "@/types";
 
@@ -23,9 +23,27 @@ const isOnPublicPath = () => {
 
 type RetriableConfig = InternalAxiosRequestConfig & { _retry?: boolean };
 
+// Laravel resource collections put pagination under `meta` ({ data, links, meta }),
+// while plain paginators return it at the top level. Copy `meta` up so every
+// paginated response has `total`, `last_page`, etc. at the top level (`meta` stays).
+const flattenPaginationMeta = (res: AxiosResponse) => {
+  const body = res.data;
+  if (
+    body &&
+    typeof body === "object" &&
+    Array.isArray(body.data) &&
+    body.meta &&
+    typeof body.meta === "object" &&
+    "last_page" in body.meta
+  ) {
+    res.data = { ...body, ...body.meta };
+  }
+  return res;
+};
+
 // Handle auth + CSRF errors globally
 axiosApi.interceptors.response.use(
-  (res) => res,
+  flattenPaginationMeta,
   async (error: AxiosError) => {
     const status = error.response?.status;
     const original = error.config as RetriableConfig | undefined;

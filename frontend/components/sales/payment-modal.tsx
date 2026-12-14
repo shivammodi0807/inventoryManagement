@@ -69,6 +69,7 @@ interface PaymentFormProps {
 
 function PaymentForm({ invoice, onClose }: PaymentFormProps) {
   const recordMutation = useRecordPayment();
+  const balanceDue = Number(invoice.balance_due ?? invoice.amount_due ?? 0);
 
   const {
     control,
@@ -77,10 +78,18 @@ function PaymentForm({ invoice, onClose }: PaymentFormProps) {
     setValue,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(paymentSchema),
+    // The server rejects a payment above the balance due; check it here too.
+    resolver: zodResolver(
+      paymentSchema.extend({
+        amount: z.coerce
+          .number()
+          .min(0.01, "Amount must be greater than 0")
+          .max(balanceDue, `Amount cannot exceed the balance due ($${balanceDue.toFixed(2)})`),
+      }),
+    ),
     defaultValues: {
       payment_method: "bank_transfer",
-      amount: invoice.balance_due,
+      amount: balanceDue,
       payment_date: new Date().toISOString().split("T")[0],
       transaction_id: "",
       notes: "",

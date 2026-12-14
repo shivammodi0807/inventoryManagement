@@ -46,14 +46,15 @@ import { cn } from "@/lib/utils";
 
 interface SalesOrderTableProps {
   data: SalesOrder[];
-  onConfirm: (id: number) => void;
-  onCancel: (id: number) => void;
-  onGenerateInvoice: (id: number) => void;
+  // Leave a handler out to hide that action (e.g. the user lacks edit:sales).
+  onConfirm?: (id: number) => void;
+  onCancel?: (id: number) => void;
+  onGenerateInvoice?: (id: number) => void;
 }
 
 export function SalesOrderTable({ data, onConfirm, onCancel, onGenerateInvoice }: SalesOrderTableProps) {
   const router = useRouter();
-  const exportInvoiceMutation = useExportInvoice();
+  const { mutate: exportInvoice } = useExportInvoice();
 
   const columns = useMemo<ColumnDef<SalesOrder>[]>(() => [
     {
@@ -166,7 +167,7 @@ export function SalesOrderTable({ data, onConfirm, onCancel, onGenerateInvoice }
                 <Eye className="h-4 w-4 opacity-70" /> View Details
               </DropdownMenuItem>
 
-              {order.status === "pending" && (
+              {order.status === "pending" && meta?.onConfirm && meta?.onCancel && (
                 <>
                   <DropdownMenuSeparator className="my-1" />
                   <DropdownMenuItem onClick={() => meta?.onConfirm?.(order.id)} className="rounded-lg gap-2 cursor-pointer text-emerald-600 focus:text-emerald-600 focus:bg-emerald-50">
@@ -178,7 +179,7 @@ export function SalesOrderTable({ data, onConfirm, onCancel, onGenerateInvoice }
                 </>
               )}
 
-              {order.status === "confirmed" && !order.invoice && (
+              {order.status === "confirmed" && !order.invoice && meta?.onGenerateInvoice && (
                 <>
                   <DropdownMenuSeparator className="my-1" />
                   <DropdownMenuItem onClick={() => meta?.onGenerateInvoice?.(order.id)} className="rounded-lg gap-2 cursor-pointer focus:bg-primary/5 focus:text-primary">
@@ -190,7 +191,7 @@ export function SalesOrderTable({ data, onConfirm, onCancel, onGenerateInvoice }
               {order.invoice && (
                 <>
                   <DropdownMenuSeparator className="my-1" />
-                  <DropdownMenuItem onClick={() => exportInvoiceMutation.mutate(order.invoice!.id)} className="rounded-lg gap-2 cursor-pointer text-primary focus:text-primary">
+                  <DropdownMenuItem onClick={() => exportInvoice(order.invoice!.id)} className="rounded-lg gap-2 cursor-pointer text-primary focus:text-primary">
                     <Download className="h-4 w-4 opacity-70" /> Download Invoice
                   </DropdownMenuItem>
                 </>
@@ -200,7 +201,7 @@ export function SalesOrderTable({ data, onConfirm, onCancel, onGenerateInvoice }
         );
       },
     },
-  ], [router]);
+  ], [router, exportInvoice]);
 
   const tableMeta = React.useMemo(() => ({
     onConfirm,

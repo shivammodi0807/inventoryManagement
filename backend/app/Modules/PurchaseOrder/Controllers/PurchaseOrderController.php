@@ -156,6 +156,7 @@ class PurchaseOrderController extends Controller
 
         return $pdf->download("PO-{$order->order_number}.pdf");
     }
+
     public function bulkStore(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -167,8 +168,8 @@ class PurchaseOrderController extends Controller
         $orders = $this->service->bulkCreatePurchaseOrders($validated['selections']);
 
         return response()->json([
-            'message' => count($orders) . ' Purchase Orders created successfully.',
-            'orders' => PurchaseOrderResource::collection($orders)
+            'message' => count($orders).' Purchase Orders created successfully.',
+            'orders' => PurchaseOrderResource::collection($orders),
         ], Response::HTTP_CREATED);
     }
 }

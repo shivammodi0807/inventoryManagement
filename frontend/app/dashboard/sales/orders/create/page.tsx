@@ -199,10 +199,15 @@ export default function CreateSalesOrderPage() {
                   <Field data-invalid={!!errors.items?.[index]?.product_id}>
                     <FieldLabel>Product</FieldLabel>
                     <Select
-                      onValueChange={(v) =>
-                        setValue(`items.${index}.product_id`, parseInt(v))
-                      }
-                      value={field.product_id ? field.product_id.toString() : ""}
+                      onValueChange={(v) => {
+                        setValue(`items.${index}.product_id`, parseInt(v), { shouldValidate: true });
+                        // Start from the product's selling price; the user can still change it.
+                        const product = products?.data?.find((p: Product) => p.id.toString() === v);
+                        if (product) setValue(`items.${index}.unit_price`, Number(product.unit_price));
+                      }}
+                      // Read the live form value: `field` from useFieldArray is a snapshot
+                      // that setValue does not update, so the choice would not show.
+                      value={watchItems[index]?.product_id ? String(watchItems[index].product_id) : ""}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Select product" />
@@ -222,9 +227,9 @@ export default function CreateSalesOrderPage() {
                     <FieldLabel>Warehouse</FieldLabel>
                     <Select
                       onValueChange={(v) =>
-                        setValue(`items.${index}.warehouse_id`, parseInt(v))
+                        setValue(`items.${index}.warehouse_id`, parseInt(v), { shouldValidate: true })
                       }
-                      value={field.warehouse_id ? field.warehouse_id.toString() : ""}
+                      value={watchItems[index]?.warehouse_id ? String(watchItems[index].warehouse_id) : ""}
                     >
                       <SelectTrigger>
                         <SelectValue placeholder="Location" />

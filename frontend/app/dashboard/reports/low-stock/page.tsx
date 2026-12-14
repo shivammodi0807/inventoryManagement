@@ -18,6 +18,13 @@ import { Badge } from "@/components/ui/badge";
 import { getReportExportUrl } from "@/hooks/use-reports";
 import { LowStockReportItem } from "@/types/reports";
 
+const STATUS_LABELS: Record<string, string> = {
+  out_of_stock: "Out of stock",
+  critical: "At reorder point",
+  warning: "Near reorder point",
+  low: "Runs out within 30 days",
+};
+
 export default function LowStockReportPage() {
   const { data, isLoading, isError, refetch } = useLowStockReport();
 
@@ -62,7 +69,7 @@ export default function LowStockReportPage() {
           </div>
           <h1 className="text-4xl font-semibold tracking-tight text-foreground">Supply Risk Matrix</h1>
           <p className="text-base text-muted-foreground font-medium">
-            Identifying assets below safety threshold requiring immediate reconciliation.
+            Products at or near their forecast reorder point, or expected to run out within 30 days.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -82,7 +89,7 @@ export default function LowStockReportPage() {
             <div className="flex items-end justify-between">
               <div>
                 <div className="text-3xl font-semibold text-amber-600 tabular-nums">{data.length}</div>
-                <p className="text-[10px] text-amber-600/70 font-semibold uppercase tracking-widest mt-1">Critical Stock Alerts</p>
+                <p className="text-[10px] text-amber-600/70 font-semibold uppercase tracking-widest mt-1">Products At Risk</p>
               </div>
               <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-600 border border-amber-500/20 group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
                 <AlertCircle className="size-5" />
@@ -93,7 +100,7 @@ export default function LowStockReportPage() {
 
         <Card className="premium-card border-none shadow-premium relative overflow-hidden group">
           <CardHeader className="pb-2">
-            <CardTitle className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Consolidated Shortage</CardTitle>
+            <CardTitle className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Suggested Reorder</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex items-end justify-between">
@@ -101,7 +108,7 @@ export default function LowStockReportPage() {
                 <div className="text-3xl font-semibold text-foreground tabular-nums">
                   {data.reduce((acc, item) => acc + (item.reorder_quantity || 0), 0).toLocaleString()}
                 </div>
-                <p className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-widest mt-1">Total Units Required</p>
+                <p className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-widest mt-1">Units (30-day demand)</p>
               </div>
               <div className="p-2.5 rounded-xl bg-secondary text-muted-foreground border border-border/40 group-hover:scale-110 group-hover:rotate-6 transition-all duration-500">
                 <Package className="size-5" />
@@ -148,8 +155,8 @@ export default function LowStockReportPage() {
                 <TableRow className="hover:bg-transparent border-border/40">
                   <TableHead className="py-5 px-6 font-semibold text-[11px] uppercase tracking-widest">Product Intelligence</TableHead>
                   <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Available</TableHead>
-                  <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Threshold</TableHead>
-                  <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Deficit</TableHead>
+                  <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Reorder Point</TableHead>
+                  <TableHead className="text-right font-semibold text-[11px] uppercase tracking-widest">Suggested Qty</TableHead>
                   <TableHead className="font-semibold text-[11px] uppercase tracking-widest">Strategic Supplier</TableHead>
                   <TableHead className="text-right px-6 font-semibold text-[11px] uppercase tracking-widest">Restock Action</TableHead>
                 </TableRow>
@@ -161,7 +168,7 @@ export default function LowStockReportPage() {
                       <div className="flex flex-col items-center gap-2">
                         <Activity className="h-8 w-8 opacity-20" />
                         <p className="font-semibold text-foreground">Operational Equilibrium Achieved</p>
-                        <p className="text-xs">No assets are currently below their safety threshold.</p>
+                        <p className="text-xs">No products are near their reorder point.</p>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -171,7 +178,10 @@ export default function LowStockReportPage() {
                       <TableCell className="py-4 px-6">
                         <div className="flex flex-col gap-0.5">
                           <span className="font-semibold text-foreground tracking-tight leading-none">{item.name}</span>
-                          <span className="text-[10px] font-semibold text-muted-foreground/40 uppercase tracking-widest mt-1">{item.sku}</span>
+                          <span className="text-[10px] font-semibold text-muted-foreground/40 uppercase tracking-widest mt-1">
+                            {item.sku}
+                            {item.status && <> · {STATUS_LABELS[item.status] ?? item.status}</>}
+                          </span>
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
@@ -186,12 +196,11 @@ export default function LowStockReportPage() {
                       <TableCell>
                         <div className="space-y-0.5">
                           <div className="font-semibold text-foreground/80 tracking-tight">{item.preferred_supplier || "No Strategic Link"}</div>
-                          <div className="text-[10px] text-muted-foreground font-medium">{item.supplier_email}</div>
                         </div>
                       </TableCell>
                       <TableCell className="text-right px-6">
                         <Button size="sm" variant="outline" asChild className="rounded-lg h-9 font-semibold px-4 border-border/60 hover:bg-primary hover:text-white hover:border-primary transition-all">
-                          <Link href={`/dashboard/purchase-orders/create?product_id=${item.id}`}>
+                          <Link href={`/dashboard/purchase-orders/new?product_id=${item.id}&qty=${item.reorder_quantity}`}>
                             <ShoppingCart className="h-3.5 w-3.5 mr-2" /> Restock
                           </Link>
                         </Button>
