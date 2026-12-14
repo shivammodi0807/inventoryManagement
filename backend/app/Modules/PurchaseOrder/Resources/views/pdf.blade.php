@@ -129,7 +129,7 @@
                 <strong>SupplySense Inventory Systems</strong><br>
                 123 Business Avenue<br>
                 Tech Park, NY 10001<br>
-                contact@supplysense.com
+                contact@supplysense.example
             </p>
         </div>
         <div class="order-info">
