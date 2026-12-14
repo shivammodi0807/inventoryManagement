@@ -32,6 +32,7 @@ x-laravel-env: &laravel-env
 services:
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_DATABASE: QollabInventory
       MYSQL_USER: qollab
@@ -49,6 +50,7 @@ services:
 
   api:
     build: ./backend
+    restart: unless-stopped
     # 4 PHP workers so one slow request (e.g. a bcrypt login) doesn't block all others.
     # Laravel only honours PHP_CLI_SERVER_WORKERS together with --no-reload.
     command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
@@ -71,6 +73,7 @@ services:
 
   queue:
     build: ./backend
+    restart: unless-stopped
     command: ["php", "artisan", "queue:work", "--tries=3", "--timeout=900"]
     environment: *laravel-env
     depends_on:
@@ -80,6 +83,7 @@ services:
   # Runs routes/console.php: nightly model training and the daily stock-out check.
   scheduler:
     build: ./backend
+    restart: unless-stopped
     command: ["php", "artisan", "schedule:work"]
     environment: *laravel-env
     depends_on:
@@ -88,6 +92,7 @@ services:
 
   reverb:
     build: ./backend
+    restart: unless-stopped
     command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
     environment: *laravel-env
     ports:
@@ -98,6 +103,7 @@ services:
 
   ml-service:
     build: ./ml-service
+    restart: unless-stopped
     environment:
       DB_HOST: mysql
       DB_PORT: "3306"
@@ -121,6 +127,7 @@ services:
         NEXT_PUBLIC_REVERB_HOST: localhost
         NEXT_PUBLIC_REVERB_PORT: "8080"
         NEXT_PUBLIC_REVERB_SCHEME: http
+    restart: unless-stopped
     ports:
       - "3000:3000"
     depends_on:
