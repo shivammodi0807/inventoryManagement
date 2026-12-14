@@ -41,8 +41,9 @@ import { cn } from "@/lib/utils";
 
 interface CustomerTableProps {
   data: Customer[];
-  onEdit: (customer: Customer) => void;
-  onDelete: (customer: Customer) => void;
+  // Leave a handler out to hide that action.
+  onEdit?: (customer: Customer) => void;
+  onDelete?: (customer: Customer) => void;
 }
 
 export function CustomerTable({ data, onEdit, onDelete }: CustomerTableProps) {
@@ -117,6 +118,9 @@ export function CustomerTable({ data, onEdit, onDelete }: CustomerTableProps) {
       id: "actions",
       cell: ({ row, table }) => {
         const customer = row.original;
+        const { onEdit, onDelete } = table.options.meta ?? {};
+        if (!onEdit && !onDelete) return null;
+
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -126,16 +130,20 @@ export function CustomerTable({ data, onEdit, onDelete }: CustomerTableProps) {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48 rounded-xl border-border/40 shadow-premium">
               <DropdownMenuLabel className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/70">Client Management</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => table.options.meta?.onEdit?.(customer)} className="rounded-lg cursor-pointer font-semibold text-xs gap-2">
-                <Pencil className="size-3.5 text-primary" /> Modify Profile
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => table.options.meta?.onDelete?.(customer)}
-                className="rounded-lg cursor-pointer font-semibold text-xs gap-2 text-rose-600 focus:text-rose-600 focus:bg-rose-500/10"
-              >
-                <Trash2 className="size-3.5" /> Terminate Access
-              </DropdownMenuItem>
+              {onEdit && (
+                <DropdownMenuItem onClick={() => onEdit(customer)} className="rounded-lg cursor-pointer font-semibold text-xs gap-2">
+                  <Pencil className="size-3.5 text-primary" /> Modify Profile
+                </DropdownMenuItem>
+              )}
+              {onEdit && onDelete && <DropdownMenuSeparator />}
+              {onDelete && (
+                <DropdownMenuItem
+                  onClick={() => onDelete(customer)}
+                  className="rounded-lg cursor-pointer font-semibold text-xs gap-2 text-rose-600 focus:text-rose-600 focus:bg-rose-500/10"
+                >
+                  <Trash2 className="size-3.5" /> Delete Customer
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         );

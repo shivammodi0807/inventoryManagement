@@ -13,11 +13,11 @@ import { StockMovement } from "@/types/dashboard"
 const chartConfig = {
   received: {
     label: "Received",
-    color: "oklch(var(--chart-1))",
+    color: "var(--chart-1)",
   },
   issued: {
     label: "Issued",
-    color: "oklch(var(--chart-2))",
+    color: "var(--chart-2)",
   },
 } satisfies ChartConfig
 

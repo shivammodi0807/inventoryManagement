@@ -8,6 +8,7 @@ import { useWarehouses, useDeleteWarehouse, useUpdateWarehouse } from "@/hooks/u
 import { WarehouseTable } from "@/components/warehouses/warehouse-table";
 import { WarehouseModal } from "@/components/warehouses/warehouse-modal";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import {
   Select,
   SelectContent,
@@ -24,6 +25,9 @@ import { cn } from "@/lib/utils";
 type StatusFilter = "all" | "active" | "inactive";
 
 export default function WarehousesPage() {
+  const { can } = useAuth();
+  const canCreate = can("create", "warehouse");
+  const canEdit = can("edit", "warehouse");
   const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
   const [searchQuery, setSearchQuery] = React.useState("");
   const [modalOpen, setModalOpen] = React.useState(false);
@@ -87,12 +91,14 @@ export default function WarehousesPage() {
           >
             <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} /> Refresh
           </Button>
-          <Button 
-            onClick={handleAddNew}
-            className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
-          >
-            <Plus className="h-5 w-5" /> Add Warehouse
-          </Button>
+          {canCreate && (
+            <Button
+              onClick={handleAddNew}
+              className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
+            >
+              <Plus className="h-5 w-5" /> Add Warehouse
+            </Button>
+          )}
         </div>
       </div>
 
@@ -172,15 +178,15 @@ export default function WarehousesPage() {
             title="No warehouses identified"
             description="Start by adding your first storage location to track inventory."
             icon={<WarehouseIcon className="h-12 w-12 text-muted-foreground/40" />}
-            action={{ label: "Register New Warehouse", onClick: handleAddNew }}
+            action={canCreate ? { label: "Register New Warehouse", onClick: handleAddNew } : undefined}
             className="min-h-100"
           />
         ) : (
           <WarehouseTable
             data={warehouses}
-            onEdit={handleEdit}
-            onDelete={setDeletingWarehouse}
-            onToggleActive={handleToggleActive}
+            onEdit={canEdit ? handleEdit : undefined}
+            onDelete={can("delete", "warehouse") ? setDeletingWarehouse : undefined}
+            onToggleActive={canEdit ? handleToggleActive : undefined}
             searchQuery={searchQuery}
           />
         )}

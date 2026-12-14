@@ -3,6 +3,7 @@
 import Link from "next/link"
 
 import { useAuth } from "@/hooks/use-auth"
+import { useUnreadCount } from "@/hooks/use-notifications"
 import {
   Avatar,
   AvatarFallback,
@@ -45,7 +46,8 @@ function getInitials(fullName: string): string {
 
 export function NavUser() {
   const { isMobile } = useSidebar()
-  const { user, logout, logoutLoading } = useAuth()
+  const { user, logout, logoutLoading, isAdmin } = useAuth()
+  const { data: unreadCount = 0 } = useUnreadCount()
   const { theme, setTheme } = useTheme()
 
   if (!user) {
@@ -85,7 +87,7 @@ export function NavUser() {
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight ml-1">
                 <span className="truncate font-semibold text-foreground">{user.full_name}</span>
-                <span className="truncate text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/70">{user.role?.name || 'Administrator'}</span>
+                <span className="truncate text-[10px] uppercase tracking-wider font-semibold text-muted-foreground/70">{user.role?.name ?? ''}</span>
               </div>
               <ChevronsUpDown className="ml-auto size-4 text-muted-foreground/50 group-hover:text-foreground transition-colors" />
             </SidebarMenuButton>
@@ -126,17 +128,21 @@ export function NavUser() {
                 <Link href="/dashboard/notifications" className="flex items-center w-full">
                   <Bell className="mr-3 size-4 opacity-70" />
                   <span className="font-semibold">Notifications</span>
-                  <div className="ml-auto size-5 rounded-full bg-primary/10 text-primary text-[10px] flex items-center justify-center font-semibold">
-                    12
-                  </div>
+                  {unreadCount > 0 && (
+                    <div className="ml-auto min-w-5 h-5 px-1 rounded-full bg-primary/10 text-primary text-[10px] flex items-center justify-center font-semibold">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </div>
+                  )}
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild className="rounded-xl px-3 py-2 cursor-pointer focus:bg-primary/5 focus:text-primary">
-                <Link href="/dashboard/settings" className="flex items-center w-full">
-                  <Settings className="mr-3 size-4 opacity-70" />
-                  <span className="font-semibold">Workspace Settings</span>
-                </Link>
-              </DropdownMenuItem>
+              {isAdmin && (
+                <DropdownMenuItem asChild className="rounded-xl px-3 py-2 cursor-pointer focus:bg-primary/5 focus:text-primary">
+                  <Link href="/dashboard/settings/users" className="flex items-center w-full">
+                    <Settings className="mr-3 size-4 opacity-70" />
+                    <span className="font-semibold">Workspace Settings</span>
+                  </Link>
+                </DropdownMenuItem>
+              )}
             </DropdownMenuGroup>
 
             <DropdownMenuSeparator className="my-2" />

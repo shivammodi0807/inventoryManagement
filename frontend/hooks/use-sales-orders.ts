@@ -11,7 +11,8 @@ import {
   recordPayment,
   exportInvoice,
   getInvoices,
-  getInvoiceStats
+  getInvoiceStats,
+  getSalesOrderStats,
 } from "@/lib/sales";
 import { toast } from "sonner";
 import { AxiosError } from "axios";
@@ -29,6 +30,14 @@ export function useInvoices(filters: InvoiceFilters = {}) {
   return useQuery({
     queryKey: ["invoices", filters],
     queryFn: () => getInvoices(filters),
+  });
+}
+
+// Keyed under "sales-orders" so the order mutations, which invalidate that key, refresh it too.
+export function useSalesOrderStats() {
+  return useQuery({
+    queryKey: ["sales-orders", "stats"],
+    queryFn: getSalesOrderStats,
   });
 }
 

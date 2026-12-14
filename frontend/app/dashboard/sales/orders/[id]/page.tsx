@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
 import { format } from "date-fns";
 import { 
   ArrowLeft, 
@@ -49,6 +50,8 @@ export default function SalesOrderDetailPage() {
   const id = parseInt(params.id as string);
 
   const { data: order, isLoading, isError, refetch } = useSalesOrder(id);
+  const { can } = useAuth();
+  const canEdit = can("edit", "sales");
   
   const confirmMutation = useConfirmSalesOrder();
   const cancelMutation = useCancelSalesOrder();
@@ -113,7 +116,7 @@ export default function SalesOrderDetailPage() {
         </div>
 
         <div className="flex items-center space-x-2">
-          {isPending && (
+          {isPending && canEdit && (
             <>
               <Button 
                 variant="outline" 
@@ -128,19 +131,19 @@ export default function SalesOrderDetailPage() {
             </>
           )}
 
-          {isConfirmed && !hasInvoice && (
+          {isConfirmed && !hasInvoice && canEdit && (
             <Button onClick={() => setConfirmDialog({ open: true, type: "invoice" })}>
               <FileText className="mr-2 h-4 w-4" /> Generate Invoice
             </Button>
           )}
 
-          {isConfirmed && (
+          {isConfirmed && canEdit && (
             <Button variant="outline" onClick={() => setConfirmDialog({ open: true, type: "ship" })}>
               <Package className="mr-2 h-4 w-4" /> Mark as Shipped
             </Button>
           )}
 
-          {order.status === "shipped" && (
+          {order.status === "shipped" && canEdit && (
             <Button onClick={() => setConfirmDialog({ open: true, type: "deliver" })}>
               <CheckCircle2 className="mr-2 h-4 w-4" /> Mark as Delivered
             </Button>
@@ -154,7 +157,7 @@ export default function SalesOrderDetailPage() {
               >
                 <Download className="mr-2 h-4 w-4" /> Download Invoice
               </Button>
-              {order.invoice.status !== "paid" && (
+              {order.invoice.status !== "paid" && canEdit && (
                 <Button onClick={() => setPaymentModalOpen(true)}>
                   <CreditCard className="mr-2 h-4 w-4" /> Record Payment
                 </Button>
@@ -231,7 +234,7 @@ export default function SalesOrderDetailPage() {
                 <div className="flex justify-between items-center">
                   <CardTitle>Invoice & Payments</CardTitle>
                   <Badge variant={order.invoice.status === "paid" ? "default" : "secondary"}>
-                    {order.invoice.status.toUpperCase()}
+                    {order.invoice.status.replace(/_/g, " ").toUpperCase()}
                   </Badge>
                 </div>
               </CardHeader>
@@ -325,7 +328,7 @@ export default function SalesOrderDetailPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-muted-foreground flex items-center"><Package className="h-4 w-4 mr-2" /> Items</span>
-                <span>{order.items?.length} items</span>
+                <span>{order.items?.length ?? 0} {order.items?.length === 1 ? "item" : "items"}</span>
               </div>
             </CardContent>
           </Card>

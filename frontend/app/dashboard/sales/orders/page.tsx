@@ -1,10 +1,11 @@
 "use client";
 
 import * as React from "react";
-import { Plus, Search, ShoppingBag, CheckCircle, Clock, TrendingUp, SlidersHorizontal } from "lucide-react";
+import { Plus, Search, ShoppingBag, CheckCircle, Clock, SlidersHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/use-auth";
 
-import { useSalesOrders, useConfirmSalesOrder, useCancelSalesOrder, useGenerateInvoice } from "@/hooks/use-sales-orders";
+import { useSalesOrders, useSalesOrderStats, useConfirmSalesOrder, useCancelSalesOrder, useGenerateInvoice } from "@/hooks/use-sales-orders";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SalesOrderTable } from "@/components/sales/sales-order-table";
@@ -20,6 +21,10 @@ export default function SalesOrdersPage() {
   const [page, setPage] = React.useState(1);
   const [perPage, setPerPage] = React.useState(10);
 
+  const { can } = useAuth();
+  const canCreate = can("create", "sales");
+  const canEdit = can("edit", "sales");
+  const { data: stats } = useSalesOrderStats();
   const { data: orders, isLoading, isError, refetch } = useSalesOrders({
     search: debouncedSearch,
     page: page,
@@ -50,8 +55,8 @@ export default function SalesOrdersPage() {
     setPage(1);
   };
 
-  const pendingCount = orders?.data?.filter((o) => o.status === "pending").length ?? 0;
-  const confirmedCount = orders?.data?.filter((o) => o.status === "confirmed").length ?? 0;
+  const pendingCount = stats?.pending ?? 0;
+  const confirmedCount = stats?.confirmed ?? 0;
 
   return (
     <div className="flex flex-col gap-8">
@@ -68,12 +73,14 @@ export default function SalesOrdersPage() {
             Streamline your fulfillment workflow and customer relationships.
           </p>
         </div>
-        <Button
-          onClick={() => router.push("/dashboard/sales/orders/create")}
-          className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
-        >
-          <Plus className="h-5 w-5" /> New Sales Order
-        </Button>
+        {canCreate && (
+          <Button
+            onClick={() => router.push("/dashboard/sales/orders/create")}
+            className="shadow-xl shadow-primary/20 hover:shadow-primary/30 transition-all font-semibold px-6 rounded-xl h-12 gap-2"
+          >
+            <Plus className="h-5 w-5" /> New Sales Order
+          </Button>
+        )}
       </div>
 
       {/* KPI Section */}
@@ -81,11 +88,7 @@ export default function SalesOrdersPage() {
         <div className="premium-card p-6 flex items-center justify-between group hover:border-primary/30 transition-all cursor-default">
           <div className="space-y-1">
             <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Total Volume</p>
-            <h3 className="text-3xl font-semibold tabular-nums">{orders?.total ?? 0}</h3>
-            <div className="flex items-center gap-1 text-emerald-500 text-[10px] font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded-full w-fit">
-              <TrendingUp className="h-3 w-3" />
-              <span>+12.5%</span>
-            </div>
+            <h3 className="text-3xl font-semibold tabular-nums">{stats?.total ?? 0}</h3>
           </div>
           <div className="h-12 w-12 rounded-2xl bg-primary/5 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
             <ShoppingBag className="h-6 w-6" />
@@ -105,9 +108,9 @@ export default function SalesOrdersPage() {
 
         <div className="premium-card p-6 flex items-center justify-between group hover:border-blue-500/30 transition-all cursor-default">
           <div className="space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Confirmed Growth</p>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground/60">Confirmed</p>
             <h3 className="text-3xl font-semibold tabular-nums text-blue-600">{confirmedCount}</h3>
-            <p className="text-[10px] text-muted-foreground font-semibold">In Pipeline</p>
+            <p className="text-[10px] text-muted-foreground font-semibold">Ready to ship</p>
           </div>
           <div className="h-12 w-12 rounded-2xl bg-blue-500/5 flex items-center justify-center text-blue-500 group-hover:scale-110 transition-transform">
             <CheckCircle className="h-6 w-6" />
@@ -142,16 +145,16 @@ export default function SalesOrdersPage() {
             title="No orders identified"
             description="Your search criteria didn't match any existing sales orders."
             icon={<ShoppingBag className="h-12 w-12 text-muted-foreground/40" />}
-            action={{ label: "Create First Order", onClick: () => router.push("/dashboard/sales/orders/create") }}
+            action={canCreate ? { label: "Create First Order", onClick: () => router.push("/dashboard/sales/orders/create") } : undefined}
             className="min-h-[400px]"
           />
         ) : (
           <>
             <SalesOrderTable
               data={orders.data}
-              onConfirm={(id) => confirmMutation.mutate(id)}
-              onCancel={(id) => cancelMutation.mutate(id)}
-              onGenerateInvoice={(id) => generateInvoiceMutation.mutate(id)}
+              onConfirm={canEdit ? (id) => confirmMutation.mutate(id) : undefined}
+              onCancel={canEdit ? (id) => cancelMutation.mutate(id) : undefined}
+              onGenerateInvoice={canEdit ? (id) => generateInvoiceMutation.mutate(id) : undefined}
             />
             <DataTablePagination
               currentPage={page}

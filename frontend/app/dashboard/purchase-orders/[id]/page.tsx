@@ -14,6 +14,7 @@ import {
 } from "@/hooks/use-purchase-orders";
 import { PurchaseOrder, PurchaseOrderStatus } from "@/types/purchase-order";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/use-auth";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -34,10 +35,14 @@ import { EmptyState } from "@/components/shared/empty-state";
 
 
 
+const money = (value: string | number) =>
+  Number(value).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
 export default function PurchaseOrderDetailPage() {
   const params = useParams();
   const router = useRouter();
   const id = parseInt(params.id as string);
+  const { can } = useAuth();
 
   const { data, isLoading, isError, refetch, error } = usePurchaseOrder(id);
 
@@ -105,7 +110,7 @@ export default function PurchaseOrderDetailPage() {
             <ArrowLeft className="h-5 w-5" />
           </Button>
           <div>
-            <h1 className="text-3xl font-semibold tracking-tight">Purchase Order {order.po_number}</h1>
+            <h1 className="text-3xl font-semibold tracking-tight">Purchase Order {order.order_number}</h1>
             <div className="flex items-center space-x-2 mt-1">
               <POStatusBadge status={order.status} />
               <span className="text-muted-foreground text-sm">
@@ -116,7 +121,7 @@ export default function PurchaseOrderDetailPage() {
         </div>
 
         <div className="flex items-center space-x-2">
-          {isCancellable && (
+          {isCancellable && can("edit", "purchase_order") && (
             <Button
               variant="outline"
               className="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -130,17 +135,18 @@ export default function PurchaseOrderDetailPage() {
             <FileText className="mr-2 h-4 w-4" /> Export PDF
           </Button>
 
-          {isDraft && (
+          {isDraft && can("edit", "purchase_order") && (
             <Button onClick={() => setConfirmDialog({ open: true, type: "submit" })}>
               <Send className="mr-2 h-4 w-4" /> Submit to Supplier
             </Button>
           )}
-          {isSubmitted && (
+          {/* The API reserves confirming a PO for roles that can delete one (Admin by default). */}
+          {isSubmitted && can("delete", "purchase_order") && (
             <Button onClick={() => setConfirmDialog({ open: true, type: "confirm" })}>
               <CheckCircle2 className="mr-2 h-4 w-4" /> Confirm Order
             </Button>
           )}
-          {isReceivable && (
+          {isReceivable && can("receive", "purchase_order") && (
             <Button onClick={() => setReceiveModalOpen(true)}>
               <Package className="mr-2 h-4 w-4" /> Receive Stock
             </Button>
@@ -173,7 +179,7 @@ export default function PurchaseOrderDetailPage() {
                           <div className="font-medium">{item.product?.name}</div>
                           <div className="text-xs text-muted-foreground">SKU: {item.product?.sku}</div>
                         </TableCell>
-                        <TableCell className="text-right">${parseFloat(item.cost_price).toFixed(2)}</TableCell>
+                        <TableCell className="text-right">{money(item.cost_price)}</TableCell>
                         <TableCell className="text-right">{item.qty_ordered}</TableCell>
                         <TableCell className="text-right">
                           <span className={item.qty_received < item.qty_ordered ? "text-amber-600" : "text-green-600"}>
@@ -181,7 +187,7 @@ export default function PurchaseOrderDetailPage() {
                           </span>
                         </TableCell>
                         <TableCell className="text-right font-medium">
-                          ${(Number(item.total_price || 0)).toFixed(2)}
+                          {money(item.line_total)}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -192,7 +198,7 @@ export default function PurchaseOrderDetailPage() {
                 <div className="w-75 space-y-3">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal</span>
-                    <span>${parseFloat(order.total_amount).toFixed(2)}</span>
+                    <span>{money(order.total_amount)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Tax / Shipping</span>
@@ -201,7 +207,7 @@ export default function PurchaseOrderDetailPage() {
                   <Separator />
                   <div className="flex justify-between font-semibold text-lg">
                     <span>Total Amount</span>
-                    <span>${parseFloat(order.total_amount).toFixed(2)}</span>
+                    <span>{money(order.total_amount)}</span>
                   </div>
                 </div>
               </div>

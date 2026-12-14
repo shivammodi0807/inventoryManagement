@@ -1,4 +1,3 @@
-import type { Supplier } from "./supplier";
 
 // Roles are dynamic (admins can create new ones from Settings → Roles), so
 // the name is just `string`. Only the two sealed roles are special: their
@@ -80,20 +79,6 @@ export interface SupplierPerformance {
   total_closed_orders: number;
   on_time_deliveries: number;
   on_time_rate: number;
-}
-
-export interface PurchaseOrder {
-  id: number;
-  po_number: string;
-  supplier_id: number;
-  supplier?: Supplier;
-  status: 'draft' | 'submitted' | 'confirmed' | 'received' | 'cancelled';
-  order_date?: string;
-  expected_delivery_date?: string;
-  total_amount: number;
-  notes?: string;
-  created_at?: string;
-  updated_at?: string;
 }
 
 export interface Notification {

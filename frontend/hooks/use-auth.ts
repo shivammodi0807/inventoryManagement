@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { loginRequest, getUser, logoutRequest } from "@/lib/auth";
 import { isAdmin as isAdminRole } from "@/lib/roles";
@@ -16,6 +17,7 @@ export const USER_QUERY_KEY = ["user"] as const;
 
 export const useAuth = () => {
   const queryClient = useQueryClient();
+  const router = useRouter();
 
   // Fetch current user. Returns null when unauthenticated rather than
   // throwing, so consumer components can branch on it cleanly.
@@ -42,9 +44,9 @@ export const useAuth = () => {
   const logoutMutation = useMutation({
     mutationFn: logoutRequest,
     onSuccess: () => {
-      if (typeof window !== "undefined") {
-        window.location.href = "/login";
-      }
+      // Drop every cached query (user, permissions, data) before leaving.
+      queryClient.clear();
+      router.replace("/login");
     },
   });
 

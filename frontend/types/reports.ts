@@ -37,12 +37,12 @@ export interface LowStockReportItem {
   id: number;
   sku: string;
   name: string;
-  current_stock: number;
   total_stock: number;
   reorder_point: number;
   reorder_quantity: number;
   preferred_supplier?: string | null;
-  supplier_email?: string | null;
+  status?: "out_of_stock" | "critical" | "warning" | "low";
+  days_remaining?: number;
 }
 
 export interface InventoryForecastItem {
@@ -97,8 +97,11 @@ export interface SupplierPerformanceItem {
   id: number | string;
   name: string;
   total_orders: number;
-  on_time_rate: number;
-  fulfillment_rate: number;
+  // null when the supplier has no received orders yet ("no_data")
+  on_time_rate: number | null;
+  fulfillment_rate: number | null;
+  avg_lead_time: number | null;
+  rating: number | null;
   status: string;
 }
 

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import axiosApi from "@/lib/axiosApi";
-import { AuditLogReportItem, AuditLogsResponse, InventoryValuationReport, LowStockReportItem, InventoryForecastItem, SalesPerformanceReport, SupplierPerformanceReport } from "@/types/reports";
+import { AuditLogsResponse, InventoryValuationReport, LowStockReportItem, InventoryForecastItem, SalesPerformanceReport, SupplierPerformanceReport } from "@/types/reports";
 
 export function useInventoryValuation() {
   return useQuery<InventoryValuationReport>({

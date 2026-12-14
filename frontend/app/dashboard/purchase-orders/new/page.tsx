@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useForm, useFieldArray, Controller, Resolver, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -65,6 +65,11 @@ const poSchema = z.object({
 type POFormValues = z.infer<typeof poSchema>;
 
 export default function CreatePurchaseOrderPage() {
+  // "Restock" on the low-stock report links here with ?product_id=&qty= to pre-fill the first line.
+  const searchParams = useSearchParams();
+  const prefillProductId = Number(searchParams.get("product_id")) || 0;
+  const prefillQty = Math.max(1, Math.round(Number(searchParams.get("qty")) || 1));
+
   const router = useRouter();
   const createMutation = useCreatePurchaseOrder();
 
@@ -92,7 +97,7 @@ export default function CreatePurchaseOrderPage() {
       order_date: format(new Date(), "yyyy-MM-dd"),
       exp_delivery: "",
       description: "",
-      items: [{ product_id: 0, qty_ordered: 1, cost_price: 0 }],
+      items: [{ product_id: prefillProductId, qty_ordered: prefillQty, cost_price: 0 }],
     },
   });
 
@@ -102,6 +107,14 @@ export default function CreatePurchaseOrderPage() {
   });
 
   const watchItems = useWatch({ control, name: "items" }) || [];
+
+  // Once products load, fill in the pre-selected product's cost price.
+  const prefillProduct = products.find((p) => p.id === prefillProductId);
+  React.useEffect(() => {
+    if (prefillProduct) {
+      setValue("items.0.cost_price", parseFloat(prefillProduct.cost_price?.toString() || "0"));
+    }
+  }, [prefillProduct, setValue]);
 
   const calculateTotal = () => {
     return watchItems.reduce((acc, item) => {
@@ -179,6 +192,13 @@ export default function CreatePurchaseOrderPage() {
                                 control={control}
                                 render={({ field: selectField }) => (
                                   <Combobox
+                                    // Product ids as items, so the input shows the product's name
+                                    // (not its id) and typing filters the list.
+                                    items={products.map((p) => p.id.toString())}
+                                    itemToStringLabel={(id: string) => {
+                                      const p = products.find((x) => x.id.toString() === id);
+                                      return p ? `${p.name} (${p.sku})` : "";
+                                    }}
                                     value={selectField.value ? selectField.value.toString() : ""}
                                     onValueChange={(val) => {
                                       if(!val) return;
@@ -198,11 +218,14 @@ export default function CreatePurchaseOrderPage() {
                                     <ComboboxContent>
                                       <ComboboxEmpty>No product found.</ComboboxEmpty>
                                       <ComboboxList>
-                                        {products.map((p) => (
-                                          <ComboboxItem key={p.id} value={p.id.toString()}>
-                                            {p.name} ({p.sku})
-                                          </ComboboxItem>
-                                        ))}
+                                        {(id: string) => {
+                                          const p = products.find((x) => x.id.toString() === id);
+                                          return (
+                                            <ComboboxItem key={id} value={id}>
+                                              {p ? `${p.name} (${p.sku})` : id}
+                                            </ComboboxItem>
+                                          );
+                                        }}
                                       </ComboboxList>
                                     </ComboboxContent>
                                   </Combobox>

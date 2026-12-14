@@ -87,6 +87,20 @@ export async function getInvoices(filters: InvoiceFilters = {}): Promise<Invoice
   return response.data;
 }
 
+export type SalesOrderStats = {
+  total: number;
+  pending: number;
+  confirmed: number;
+  shipped: number;
+  delivered: number;
+  cancelled: number;
+};
+
+export async function getSalesOrderStats(): Promise<SalesOrderStats> {
+  const response = await axiosApi.get("/api/sales/orders/stats");
+  return response.data;
+}
+
 export async function getInvoiceStats(): Promise<{total: number, unpaid: number, overdue: number, paid: number}> {
   const response = await axiosApi.get("/api/sales/invoices/stats");
   return response.data;

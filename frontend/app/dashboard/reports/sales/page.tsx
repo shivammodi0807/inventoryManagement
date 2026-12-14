@@ -122,7 +122,7 @@ export default function SalesPerformancePage() {
         />
         <SalesKPICard
           title="Yield Per Transaction"
-          value={`$${data.summary.avg_order_value.toLocaleString(undefined, { minimumFractionDigits: 2 })}`}
+          value={`$${data.summary.avg_order_value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
           subtitle="Average basket valuation"
           icon={<Activity className="size-5" />}
           color="indigo"
@@ -146,23 +146,23 @@ export default function SalesPerformancePage() {
               <AreaChart data={data.daily_sales}>
                 <defs>
                   <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.1} />
-                    <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                    <stop offset="5%" stopColor="var(--primary)" stopOpacity={0.1} />
+                    <stop offset="95%" stopColor="var(--primary)" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" opacity={0.4} />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" opacity={0.4} />
                 <XAxis
                   dataKey="date"
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10, fontWeight: 600 }}
+                  tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontWeight: 600 }}
                   tickFormatter={(str) => str ? format(new Date(str), 'MMM d') : ''}
                   dy={10}
                 />
                 <YAxis
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 10, fontWeight: 600 }}
+                  tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontWeight: 600 }}
                   tickFormatter={(val) => `$${val}`}
                 />
                 <Tooltip
@@ -185,7 +185,7 @@ export default function SalesPerformancePage() {
                 <Area
                   type="monotone"
                   dataKey="revenue"
-                  stroke="hsl(var(--primary))"
+                  stroke="var(--primary)"
                   strokeWidth={3}
                   fillOpacity={1}
                   fill="url(#colorRevenue)"

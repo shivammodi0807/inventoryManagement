@@ -15,7 +15,8 @@ export type Resource =
   | "purchase_order"
   | "warehouse"
   | "notification"
-  | "report";
+  | "report"
+  | "sales";
 
 export type Action = "view" | "create" | "edit" | "delete" | "receive";
 

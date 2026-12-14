@@ -45,9 +45,9 @@ import { Badge } from "@/components/ui/badge";
 
 interface WarehouseTableProps {
   data: Warehouse[];
-  onEdit: (warehouse: Warehouse) => void;
-  onDelete: (warehouse: Warehouse) => void;
-  onToggleActive: (warehouse: Warehouse) => void;
+  onEdit?: (warehouse: Warehouse) => void;
+  onDelete?: (warehouse: Warehouse) => void;
+  onToggleActive?: (warehouse: Warehouse) => void;
   searchQuery?: string;
 }
 
@@ -119,6 +119,9 @@ export function WarehouseTable({
       id: "actions",
       cell: ({ row, table }) => {
         const warehouse = row.original;
+        const { onEdit, onDelete, onToggleActive } = table.options.meta ?? {};
+        if (!onEdit && !onDelete && !onToggleActive) return null;
+
         return (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -129,31 +132,39 @@ export function WarehouseTable({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Actions</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => table.options.meta?.onEdit?.(warehouse)}>
-                <Edit className="mr-2 h-4 w-4" />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => table.options.meta?.onToggleActive?.(warehouse)}>
-                {warehouse.is_active ? (
-                  <>
-                    <ToggleLeft className="mr-2 h-4 w-4" />
-                    Deactivate
-                  </>
-                ) : (
-                  <>
-                    <ToggleRight className="mr-2 h-4 w-4" />
-                    Activate
-                  </>
-                )}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onClick={() => table.options.meta?.onDelete?.(warehouse)}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete
-              </DropdownMenuItem>
+              {onEdit && (
+                <DropdownMenuItem onClick={() => onEdit(warehouse)}>
+                  <Edit className="mr-2 h-4 w-4" />
+                  Edit
+                </DropdownMenuItem>
+              )}
+              {onToggleActive && (
+                <DropdownMenuItem onClick={() => onToggleActive(warehouse)}>
+                  {warehouse.is_active ? (
+                    <>
+                      <ToggleLeft className="mr-2 h-4 w-4" />
+                      Deactivate
+                    </>
+                  ) : (
+                    <>
+                      <ToggleRight className="mr-2 h-4 w-4" />
+                      Activate
+                    </>
+                  )}
+                </DropdownMenuItem>
+              )}
+              {onDelete && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={() => onDelete(warehouse)}
+                    className="text-destructive focus:text-destructive"
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         );

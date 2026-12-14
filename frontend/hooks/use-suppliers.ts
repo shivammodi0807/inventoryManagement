@@ -73,11 +73,11 @@ export function useDeleteSupplier() {
   });
 }
 
-export function useSupplierPerformance(id: number) {
+export function useSupplierPerformance(id: number, enabled = true) {
   return useQuery({
     queryKey: ["supplier-performance", id],
     queryFn: () => getSupplierPerformance(id),
-    enabled: !!id,
+    enabled: !!id && enabled,
   });
 }
 

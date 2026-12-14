@@ -60,8 +60,8 @@ import { cn } from "@/lib/utils";
 
 interface SupplierTableProps {
   data: Supplier[];
-  onEdit: (supplier: Supplier) => void;
-  onDelete: (supplier: Supplier) => void;
+  onEdit?: (supplier: Supplier) => void;
+  onDelete?: (supplier: Supplier) => void;
 }
 
 export function SupplierTable({ data, onEdit, onDelete }: SupplierTableProps) {
@@ -165,6 +165,7 @@ export function SupplierTable({ data, onEdit, onDelete }: SupplierTableProps) {
       id: "actions",
       cell: ({ row, table }) => {
         const supplier = row.original;
+        const { onEdit, onDelete } = table.options.meta ?? {};
 
         return (
           <DropdownMenu>
@@ -183,19 +184,25 @@ export function SupplierTable({ data, onEdit, onDelete }: SupplierTableProps) {
                   <Eye className="mr-2 h-4 w-4 text-primary/60" /> View Profile
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuItem 
-                onClick={() => table.options.meta?.onEdit?.(supplier)}
-                className="rounded-lg font-semibold cursor-pointer"
-              >
-                <Edit className="mr-2 h-4 w-4 text-primary/60" /> Modify Details
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-border/40" />
-              <DropdownMenuItem 
-                onClick={() => table.options.meta?.onDelete?.(supplier)}
-                className="text-destructive focus:text-destructive rounded-lg font-semibold cursor-pointer"
-              >
-                <Trash className="mr-2 h-4 w-4" /> Deactivate Account
-              </DropdownMenuItem>
+              {onEdit && (
+                <DropdownMenuItem
+                  onClick={() => onEdit(supplier)}
+                  className="rounded-lg font-semibold cursor-pointer"
+                >
+                  <Edit className="mr-2 h-4 w-4 text-primary/60" /> Modify Details
+                </DropdownMenuItem>
+              )}
+              {onDelete && (
+                <>
+                  <DropdownMenuSeparator className="bg-border/40" />
+                  <DropdownMenuItem
+                    onClick={() => onDelete(supplier)}
+                    className="text-destructive focus:text-destructive rounded-lg font-semibold cursor-pointer"
+                  >
+                    <Trash className="mr-2 h-4 w-4" /> Deactivate Account
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         );

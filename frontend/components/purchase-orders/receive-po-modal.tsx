@@ -141,7 +141,7 @@ function ReceivePOForm({ order, warehouses, isLoadingWarehouses, onClose }: Rece
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <DialogHeader>
-        <DialogTitle>Receive Purchase Order: {order.po_number}</DialogTitle>
+        <DialogTitle>Receive Purchase Order: {order.order_number}</DialogTitle>
         <DialogDescription>
           Record stock received into a warehouse. You can receive partial quantities.
         </DialogDescription>

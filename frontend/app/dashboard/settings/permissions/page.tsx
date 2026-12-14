@@ -20,12 +20,12 @@ export default function PermissionsPage() {
   const permsQuery = useQuery({
     queryKey: ["permissions"],
     queryFn: listPermissions,
-    enabled: can("view", "permission"),
+    enabled: can("view", "role"),
   });
 
   if (authLoading) return null;
 
-  if (!can("view", "permission")) {
+  if (!can("view", "role")) {
     return (
       <div className="flex h-[60vh] items-center justify-center">
         <ErrorState
