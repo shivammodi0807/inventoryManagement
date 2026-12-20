@@ -271,7 +271,7 @@ and a reorder point of 7 × 10 + 36 = **106 units**. The API returns these four 
 
 | Suite | Tests | What it covers |
 | --- | ---: | --- |
-| Backend, Pest (`backend/tests`) | 151 | API modules, auth and the role/permission matrix, stock, purchase orders, the sales order → invoice → payment lifecycle, stock alerts, report PDFs, safety stock maths, prediction sync and fallback (with `Http::fake()`) |
+| Backend, Pest (`backend/tests`) | 153 | API modules, auth (including sign-up when email fails) and the role/permission matrix, stock, purchase orders, the sales order → invoice → payment lifecycle, stock alerts, report PDFs, safety stock maths, prediction sync and fallback (with `Http::fake()`) |
 | ML service, pytest (`ml-service/tests`) | 15 | Missing-date filling, refusing too little training data, `/predict` returns 30 rows that are never negative, error codes |
 | Frontend E2E, Playwright (`frontend/e2e`) | 15 | Login, signup link, password reset, admin pages and profile, staff access restrictions |
 
@@ -403,7 +403,7 @@ The scheduler (`php artisan schedule:work`) and a queue worker must both run for
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | Next.js 16.5 (App Router), React 19.2, TypeScript, Tailwind CSS 4, shadcn/ui, Zustand 5, TanStack Query 5 and Table 8, React Hook Form + Zod 4, Recharts 3, next-themes (dark/light) |
+| Frontend | Next.js 16.5 (App Router), React 19.2, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query 5 and Table 8, React Hook Form + Zod 4, Recharts 3, next-themes (dark/light) |
 | Backend | Laravel 12, PHP 8.3+, Sanctum 4 (SPA cookies), Reverb 1.15, DomPDF 3, MySQL 8, database queue |
 | ML service | Python 3.12, FastAPI 0.167, Prophet 1.6, scikit-learn 1.10, pandas 3.1, mysql-connector-python |
 | Testing and quality | Pest 3, pytest 9, Playwright 1.59, Artillery 2, Laravel Pint, ruff, ESLint, `tsc`, GitHub Actions |
